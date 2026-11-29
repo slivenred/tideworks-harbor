@@ -4,6 +4,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 
 import { createTextureBank } from './engine/textures';
 import { createSkySystem, WEATHER_ORDER, type WeatherId } from './engine/sky';
@@ -52,12 +53,55 @@ const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
 const bloomPass = new UnrealBloomPass(
   new THREE.Vector2(window.innerWidth, window.innerHeight),
+  0.24,
   0.26,
-  0.26,
-  1.18,
+  1.22,
 );
 composer.addPass(bloomPass);
 composer.addPass(new OutputPass());
+
+// Filmic Coastal-Noir Color Grading + Subtle Lens Vignette + Fine Film Grain Pass
+const filmGradePass = new ShaderPass({
+  uniforms: {
+    tDiffuse: { value: null },
+    uTime: { value: 0 },
+  },
+  vertexShader: /* glsl */ `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: /* glsl */ `
+    uniform sampler2D tDiffuse;
+    uniform float uTime;
+    varying vec2 vUv;
+    float hash12(vec2 p) {
+      vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+      p3 += dot(p3, p3.yzx + 33.33);
+      return fract((p3.x + p3.y) * p3.z);
+    }
+    void main() {
+      vec3 col = texture2D(tDiffuse, vUv).rgb;
+      // Subtle desaturated coastal-noir grade preserving warm amber lamps & cool overcast mist
+      float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
+      col = mix(vec3(lum), col, 0.88);
+      // Gentle S-curve contrast + lifted deep film shadows (never crushed pure black!)
+      col = col * 0.98 + vec3(0.008, 0.010, 0.013) * (1.0 - lum);
+      col = clamp(mix(col, col * col * (3.0 - 2.0 * col), 0.14), 0.0, 1.0);
+      // Subtle optical corner vignette
+      vec2 centered = (vUv - 0.5) * vec2(1.18, 1.0);
+      float vig = 1.0 - dot(centered, centered) * 0.28;
+      col *= clamp(vig, 0.72, 1.0);
+      // Ultra-fine cinematic 35mm grain
+      float grain = (hash12(vUv * 1280.0 + fract(uTime * 13.7) * 57.0) - 0.5) * 0.016;
+      col = clamp(col + grain, 0.0, 1.0);
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `,
+});
+composer.addPass(filmGradePass);
 
 // Live Rearview Mirror Render Target (only rendered in cockpit view every 2nd frame!)
 const mirrorRT = new THREE.WebGLRenderTarget(256, 88, {
@@ -112,8 +156,12 @@ function getSelectedVehicleEntry(): FleetCatalogEntry {
   return FLEET_CATALOG.find((v) => v.id === selectedVehicleId) ?? FLEET_CATALOG[0];
 }
 
+let crewLoadToken = 0;
+
 function mountCrewActor(crewId: CrewMember['id']): void {
   selectedCrewId = crewId;
+  const reqToken = ++crewLoadToken;
+
   if (customGlbGroup) {
     world.controlRoom.turntablePivot.remove(customGlbGroup);
     customGlbGroup = null;
@@ -128,6 +176,29 @@ function mountCrewActor(crewId: CrewMember['id']): void {
   crewActor.triggerScanSwap();
   world.controlRoom.turntablePivot.add(crewActor.root);
   cockpit.setCrewStyle(crew);
+
+  // Auto-upgrade all 5 crew to Blender 5.3.0 photoreal volumetric GLBs once fetched!
+  const heroGlbMap: Record<CrewMember['id'], string> = {
+    vela: '/assets/models/vela_hero.glb',
+    reed: '/assets/models/reed_hero.glb',
+    mara: '/assets/models/mara_hero.glb',
+    serein: '/assets/models/serein_hero.glb',
+    iven: '/assets/models/iven_hero.glb',
+  };
+  const glbUrl = heroGlbMap[crewId];
+  if (glbUrl) {
+    void loadCustomGlbActor(glbUrl)
+      .then((loaded) => {
+        if (reqToken !== crewLoadToken) return;
+        if (crewActor) crewActor.bodyRig.visible = false; // Keep grounded contact shadow & scan ring!
+        customGlbGroup = loaded.group;
+        customGlbMixer = loaded.mixer;
+        world.controlRoom.turntablePivot.add(customGlbGroup);
+      })
+      .catch(() => {
+        /* Procedural sculpted actor remains visible */
+      });
+  }
 
   // Also default suggested vehicle hint to crew's preference when browsing crew
   const defVehicle = FLEET_CATALOG.find((v) => v.id === crew.defaultVehicle) ?? FLEET_CATALOG[0];
@@ -458,9 +529,9 @@ let frameCount = 0;
 function updateCamera(dt: number, time: number): void {
   if (stage === 'crew') {
     const o = world.controlRoom.stageOrigin;
-    // Camera looks +Z out through harbor windows; -X is screen-RIGHT so shift camera -X to frame character left-center!
-    camera.position.set(o.x - 0.42, o.y + 1.14, o.z - 3.65);
-    camera.lookAt(o.x - 0.48, o.y + 0.96, o.z + 1.6);
+    // Closer heroic full-body framing matching crew_selector_ref.jpg!
+    camera.position.set(o.x - 0.36, o.y + 1.06, o.z - 3.08);
+    camera.lookAt(o.x - 0.42, o.y + 0.94, o.z + 1.6);
     chaseInitialized = false;
     return;
   }
@@ -526,8 +597,8 @@ function updateCamera(dt: number, time: number): void {
   }
 
   // CHASE CAMERA (Smooth critically-damped follow from exact presented vehicle pose!)
-  const backDist = 6.2 + driveState.nitroActive * 0.75 + Math.min(0.65, driveState.speedKmh / 220);
-  const height = 2.28;
+  const backDist = 6.55 + driveState.nitroActive * 0.75 + Math.min(0.65, driveState.speedKmh / 220);
+  const height = 2.12;
   const sinY = Math.sin(driveState.yaw);
   const cosY = Math.cos(driveState.yaw);
   const desiredPos = tmpWorldPos.set(
@@ -635,19 +706,25 @@ function animate(now: number): void {
 
   // 1. Update Stage-Specific Simulation
   if (stage === 'crew') {
-    if (crewAutoRotate) crewYaw += dt * 0.22;
+    if (crewAutoRotate) crewYaw += dt * 0.14;
     world.controlRoom.turntablePivot.rotation.y = crewYaw;
     crewActor?.updateIdle(simTime, dt);
     customGlbMixer?.update(dt);
+    if (customGlbGroup && !customGlbMixer) {
+      // Subtle grounded breathing & poise for photoreal volumetric GLB (soles remain anchored at y = 0!)
+      customGlbGroup.scale.set(1, 1 + Math.sin(simTime * 1.65) * 0.0035, 1);
+      customGlbGroup.rotation.z = Math.sin(simTime * 0.72) * 0.008;
+    }
   } else if (stage === 'garage') {
     if (!dragging) garageOrbitAngle += dt * 0.08;
     playerVehicle?.setLightsState({
       braking: false,
-      headlights: 0.75 + nightFactor * 0.4,
+      headlights: 0.28 + nightFactor * 0.3,
       nightFactor,
       nitro: 0,
     });
     if (playerVehicle?.brakePointLight) playerVehicle.brakePointLight.intensity = 0;
+    if (playerVehicle?.roadGlowMesh) playerVehicle.roadGlowMesh.visible = false;
   } else if (stage === 'drive' && playerVehicle) {
     const controls = menuOpen
       ? { throttle: 0, brake: 0, steerInput: 0, handbrake: true, nitro: false }
@@ -784,7 +861,8 @@ function animate(now: number): void {
     cockpit.sideMirrorMat.needsUpdate = true;
   }
 
-  // 4. Final Render via ACES + Selective Bloom Composer
+  // 4. Final Render via ACES + Selective Bloom + Filmic Coastal-Noir Grading
+  filmGradePass.uniforms.uTime.value = simTime;
   composer.render();
 }
 

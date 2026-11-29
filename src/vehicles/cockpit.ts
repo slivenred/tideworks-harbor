@@ -196,13 +196,13 @@ function instrumentDisplay() {
 export function createCockpitRig(textures:TextureBank):CockpitRig {
   const root=new THREE.Group(),fixed=new THREE.Group();root.add(fixed);
   const driver=.30;
-  const leather=new THREE.MeshStandardMaterial({color:0x373332,roughness:.59,normalMap:textures.leatherNormal,
-    normalScale:new THREE.Vector2(.22,.22),side:THREE.DoubleSide});
-  const trim=new THREE.MeshStandardMaterial({color:0x252729,roughness:.55,metalness:.14,side:THREE.DoubleSide});
-  const black=new THREE.MeshStandardMaterial({color:0x101315,roughness:.59});
-  const steel=new THREE.MeshPhysicalMaterial({color:new THREE.Color(.58,.585,.59),metalness:1,roughness:.31,anisotropy:.54});
-  const graphite=new THREE.MeshStandardMaterial({color:0x505050,metalness:.78,roughness:.36});
-  const stitch=new THREE.LineBasicMaterial({color:0xb1a79a,transparent:true,opacity:.73});
+  const leather=new THREE.MeshStandardMaterial({color:0x2d3136,roughness:.60,normalMap:textures.leatherNormal,
+    normalScale:new THREE.Vector2(.18,.18),side:THREE.DoubleSide});
+  const trim=new THREE.MeshStandardMaterial({color:0x232629,roughness:.54,metalness:.18,side:THREE.DoubleSide});
+  const black=new THREE.MeshStandardMaterial({color:0x101315,roughness:.62});
+  const steel=new THREE.MeshPhysicalMaterial({color:new THREE.Color(.62,.63,.64),metalness:.92,roughness:.28,anisotropy:.54});
+  const graphite=new THREE.MeshStandardMaterial({color:0x34383d,metalness:.65,roughness:.40});
+  const stitch=new THREE.LineBasicMaterial({color:0x41464d,transparent:true,opacity:.24});
   const ivory=new THREE.MeshStandardMaterial({color:0xe5dfd2,roughness:.55});
   const ember=new THREE.MeshBasicMaterial({color:0xf47c68});
   const owned:THREE.Texture[]=[];
@@ -273,44 +273,45 @@ export function createCockpitRig(textures:TextureBank):CockpitRig {
   batchStatic(consoleGroup);
 
   const wheelPivot=new THREE.Group(),column=new THREE.Group();
-  column.position.set(driver,.752,.153);column.rotation.x=.20;fixed.add(column);column.add(wheelPivot);
-  const radius=.18;
+  column.position.set(driver,.784,.158);column.rotation.x=.19;fixed.add(column);column.add(wheelPivot);
+  const radius=.184;
   const shaft=mesh(column,new THREE.CylinderGeometry(.052,.042,.17,24),trim,v(0,0,.094));shaft.rotation.x=pi/2;
   for(const side of [-1,1]){
     const stalk=[v(side*.030,.007,.115),v(side*.115,.020,.107),v(side*.19,.043,.088)];
     cord(column,graphite,stalk,.008);
     sculpt(column,trim,[stalk[2],v(side*.210,.047,.083),v(side*.22,.048,.082)],t=>.008+.006*Math.sin(pi*t),.87);
   }
-  mesh(wheelPivot,new THREE.TorusGeometry(radius,.0168,18,88),leather);
+  const wheelGrip=new THREE.MeshStandardMaterial({color:0x191c20,roughness:.64,normalMap:textures.leatherNormal,normalScale:new THREE.Vector2(.22,.22)});
+  mesh(wheelPivot,new THREE.TorusGeometry(radius,.0195,20,88),wheelGrip);
   for(const sign of [-1,1]){
-    sculpt(wheelPivot,leather,[v(sign*.172,.044,0),v(sign*.157,.078,0),v(sign*.132,.115,.002)],
-      t=>.013+.007*Math.sin(pi*t),1.12);
+    sculpt(wheelPivot,wheelGrip,[v(sign*.176,.044,0),v(sign*.160,.078,0),v(sign*.134,.118,.002)],
+      t=>.014+.007*Math.sin(pi*t),1.12);
     // Swept pairs taper at the rim. The central dish stands proud of the perforated arms.
     for(const lower of [false,true]){
       const a=lower?-.91:-.12, y=Math.sin(a)*radius, x=Math.cos(a)*radius;
       const path=[v(sign*.025,lower?-.038:-.008,-.027),v(sign*.079,y*.48,-.012),
         v(sign*(x-.025),y*.85,.002),v(sign*x,y,.005)];
-      sculpt(wheelPivot,steel,path,t=>mix(.018,.010,t)+.005*Math.sin(pi*t),.36);
+      sculpt(wheelPivot,lower?graphite:steel,path,t=>mix(.018,.010,t)+.005*Math.sin(pi*t),.36);
       const slot=[path[1].clone(),path[1].clone().lerp(path[2],.52),path[2].clone()];
       slot.forEach(p=>p.z-=.0045);
       sculpt(wheelPivot,black,slot,t=>.001+.003*Math.sin(pi*t),.37);
     }
-    const paddle=pad(wheelPivot,graphite,v(sign*.121,.038,.032),.037,.105,.014,.007);paddle.rotation.z=-sign*.16;
-    const at=v(sign*.121,.074,.023);
-    cord(wheelPivot,ivory,[at.clone().add(v(-.005,0,0)),at.clone().add(v(.005,0,0))],.00135);
-    if(sign<0)cord(wheelPivot,ivory,[at.clone().add(v(0,-.005,0)),at.clone().add(v(0,.005,0))],.00135);
+    const paddle=pad(wheelPivot,black,v(sign*.118,.034,.042),.028,.076,.012,.005);paddle.rotation.z=-sign*.15;
+    const at=v(sign*.118,.062,.034);
+    cord(wheelPivot,ivory,[at.clone().add(v(-.004,0,0)),at.clone().add(v(.004,0,0))],.0012);
+    if(sign<0)cord(wheelPivot,ivory,[at.clone().add(v(0,-.004,0)),at.clone().add(v(0,.004,0))],.0012);
   }
-  const stripe=mesh(wheelPivot,new THREE.TorusGeometry(radius,.01735,16,8,.089),ivory);stripe.rotation.z=pi/2-.0445;
+  const stripe=mesh(wheelPivot,new THREE.TorusGeometry(radius,.0202,16,8,.085),ivory);stripe.rotation.z=pi/2-.0425;
   pad(wheelPivot,trim,v(0,-.013,-.025),.151,.119,.049,.024);
-  pad(wheelPivot,leather,v(0,-.012,-.048),.131,.101,.033,.0165);
+  pad(wheelPivot,wheelGrip,v(0,-.012,-.048),.131,.101,.033,.0165);
   for(const x of [-.061,.061])oval(wheelPivot,steel,v(x,-.012,-.058),.0042,.0042,.0027);
   const hubLabel=canvas(256,72);owned.push(hubLabel.texture);
   facing(wheelPivot,new THREE.MeshBasicMaterial({map:hubLabel.texture}),v(0,-.016,-.065),.059,.016,.002);
 
-  const glove=new THREE.MeshStandardMaterial({color:0x909397,metalness:.62,roughness:.36});
-  const flex=new THREE.MeshStandardMaterial({color:0x373a3d,roughness:.68});
-  const jacket=new THREE.MeshStandardMaterial({color:0x30353c,roughness:.88,normalMap:textures.leatherNormal,normalScale:new THREE.Vector2(.11,.11)});
-  const wornSteel=new THREE.MeshStandardMaterial({color:0xa5a7a6,metalness:.78,roughness:.30});
+  const glove=new THREE.MeshStandardMaterial({color:0xc2c8ce,metalness:.78,roughness:.24});
+  const flex=new THREE.MeshStandardMaterial({color:0x23262a,roughness:.72});
+  const jacket=new THREE.MeshStandardMaterial({color:0x1c2024,roughness:.84,normalMap:textures.leatherNormal,normalScale:new THREE.Vector2(.14,.14)});
+  const wornSteel=new THREE.MeshStandardMaterial({color:0xd2d6da,metalness:.86,roughness:.22});
   const arms: {wrist:THREE.Object3D;side:number;geo:THREE.BufferGeometry;curve:THREE.CatmullRomCurve3}[]=[];
   for(const side of [-1,1]){
     const hand=new THREE.Group();
@@ -400,8 +401,8 @@ export function createCockpitRig(textures:TextureBank):CockpitRig {
     root.position.y=nose.deck-.836;
     root.scale.x=d.beam/FLEET_CATALOG[0].design.beam;
     finish.color.set(entry.outfits[0].paint);
-    cameraAnchor.copy(v(driver,1.139,-.708)).multiply(root.scale).add(root.position);
-    cameraLookOffset.copy(v(driver-.025,.88,2.74)).multiply(root.scale).add(root.position);
+    cameraAnchor.copy(v(driver,1.105,-.605)).multiply(root.scale).add(root.position);
+    cameraLookOffset.copy(v(driver-.028,.87,2.65)).multiply(root.scale).add(root.position);
   }
   setVehicleLabel('KITE 04');
   const temp=v(0,0,0),ref=v(1,0,0);let phase=0,lastPaint=-1;
@@ -429,7 +430,7 @@ export function createCockpitRig(textures:TextureBank):CockpitRig {
   };
   update({dt:0,time:0,steerAngle:0,speedKmh:0,rpmNorm:.12,gear:'N',boostNorm:0,headlightsOn:true,wipersActive:false,rainIntensity:0});
   return {root,cameraAnchor,cameraLookOffset,mirrorScreenMat,sideMirrorMat,setVehicleLabel,
-    setCrewStyle:crew=>{glove.color.set(crew.gloveColor);jacket.color.set(crew.jacketColor).multiplyScalar(0.32);},update,
+    setCrewStyle:crew=>{glove.color.set(crew.gloveColor).lerp(new THREE.Color(0xcfd5db),0.55);jacket.color.set(crew.jacketColor).multiplyScalar(0.24);},update,
     dispose:()=>{
       const mats=new Set<Mat>();
       root.traverse(o=>{if(o instanceof THREE.Mesh || o instanceof THREE.LineSegments){

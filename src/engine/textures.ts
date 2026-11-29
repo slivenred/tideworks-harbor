@@ -389,6 +389,36 @@ export function createTextureBank(maxAnisotropy: number): TextureBank {
     return tex;
   }
 
+  // Progressively swap in 1024px photographic PBR maps baked in public/assets/textures/
+  // while preserving exact texture instances, UV repeat, anisotropy, and wetHarborDeck flags.
+  const imgLoader = new THREE.ImageLoader();
+  function upgradeWithPhoto(target: THREE.Texture, url: string, srgb: boolean): void {
+    imgLoader.load(
+      url,
+      (img) => {
+        // Resize or draw onto a canvas if DataTexture -> convert to regular image backing seamlessly
+        target.image = img;
+        target.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+        target.generateMipmaps = true;
+        target.minFilter = THREE.LinearMipmapLinearFilter;
+        target.magFilter = THREE.LinearFilter;
+        target.needsUpdate = true;
+      },
+      undefined,
+      () => {
+        /* Fallback procedural texture remains active */
+      },
+    );
+  }
+  upgradeWithPhoto(asphalt.map, '/assets/textures/asphalt_albedo.jpg', true);
+  upgradeWithPhoto(asphalt.normal, '/assets/textures/asphalt_normal.jpg', false);
+  upgradeWithPhoto(asphalt.roughness, '/assets/textures/asphalt_roughness.jpg', false);
+  upgradeWithPhoto(quay.map, '/assets/textures/concrete_albedo.jpg', true);
+  upgradeWithPhoto(quay.normal, '/assets/textures/concrete_normal.jpg', false);
+  upgradeWithPhoto(quay.roughness, '/assets/textures/concrete_roughness.jpg', false);
+  upgradeWithPhoto(brick.map, '/assets/textures/brick_albedo.jpg', true);
+  upgradeWithPhoto(brick.normal, '/assets/textures/brick_normal.jpg', false);
+
   // The current harbor only requests brick. Generate the optional plaster pair on first use.
   let stucco: ReturnType<typeof masonry> | undefined;
   function plaster() { return stucco ??= masonry(false); }

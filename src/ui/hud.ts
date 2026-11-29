@@ -75,7 +75,11 @@ const CLEAN_LOGO_HTML = `
 
 export function createHud(container: HTMLElement, callbacks: HudCallbacks): HudController {
   const portraits = new Map<string, string>();
-  CREW_ROSTER.forEach((c) => portraits.set(c.id, makeCrewPortraitDataUrl(c)));
+  const fallbackPortraits = new Map<string, string>();
+  CREW_ROSTER.forEach((c) => {
+    portraits.set(c.id, `/assets/textures/portrait_${c.id}.jpg`);
+    fallbackPortraits.set(c.id, makeCrewPortraitDataUrl(c));
+  });
 
   container.innerHTML = `
     <div class="top-left-brand" id="tw-brand">${CLEAN_LOGO_HTML}</div>
@@ -325,6 +329,8 @@ export function createHud(container: HTMLElement, callbacks: HudCallbacks): HudC
       </div>
       <span class="roster-dot"></span>
     `;
+    const thumbImg = btn.querySelector('img') as HTMLImageElement;
+    thumbImg.onerror = () => { thumbImg.src = fallbackPortraits.get(crew.id) ?? ''; };
     btn.addEventListener('click', () => callbacks.onSelectCrew(crew.id));
     crewList.appendChild(btn);
   });
@@ -466,6 +472,7 @@ export function createHud(container: HTMLElement, callbacks: HudCallbacks): HudC
   }
 
   function showRadioTransmission(crew: CrewMember, text: string): void {
+    radioToastAvatar.onerror = () => { radioToastAvatar.src = fallbackPortraits.get(crew.id) ?? ''; };
     radioToastAvatar.src = portraits.get(crew.id) ?? '';
     radioToastName.textContent = crew.name;
     radioToastText.textContent = text;
@@ -604,15 +611,15 @@ export function createHud(container: HTMLElement, callbacks: HudCallbacks): HudC
 
     // Background RPM arc
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
-    ctx.lineWidth = 5;
+    ctx.lineWidth = 4;
     ctx.beginPath();
     ctx.arc(cx, cy, r - 6, startAng, endAng);
     ctx.stroke();
 
-    // Active RPM progress arc
+    // Active RPM progress arc (clean monochrome brushed-silver, coral only near redline!)
     const rpmAng = startAng + span * Math.min(1, drive.rpmNorm);
-    ctx.strokeStyle = drive.rpmNorm > 0.84 ? '#ff5533' : '#f2c179';
-    ctx.lineWidth = 5.5;
+    ctx.strokeStyle = drive.rpmNorm > 0.88 ? '#e85b44' : 'rgba(232, 238, 244, 0.88)';
+    ctx.lineWidth = 4.5;
     ctx.beginPath();
     ctx.arc(cx, cy, r - 6, startAng, rpmAng);
     ctx.stroke();
@@ -625,19 +632,19 @@ export function createHud(container: HTMLElement, callbacks: HudCallbacks): HudC
       const a = startAng + (i / 8) * span;
       const cos = Math.cos(a);
       const sin = Math.sin(a);
-      ctx.strokeStyle = i >= 7 ? '#ff6240' : 'rgba(255,255,255,0.55)';
+      ctx.strokeStyle = i >= 7 ? '#d96b54' : 'rgba(255,255,255,0.48)';
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(cx + cos * (r - 14), cy + sin * (r - 14));
       ctx.lineTo(cx + cos * (r - 3), cy + sin * (r - 3));
       ctx.stroke();
 
-      ctx.fillStyle = i >= 7 ? '#ff7c5e' : 'rgba(230,236,240,0.72)';
+      ctx.fillStyle = i >= 7 ? '#e08b78' : 'rgba(230,236,240,0.68)';
       ctx.fillText(String(i), cx + cos * (r - 28), cy + sin * (r - 28));
     }
 
     // District header inside top rim
-    ctx.fillStyle = 'rgba(220,228,234,0.68)';
+    ctx.fillStyle = 'rgba(220,228,234,0.62)';
     ctx.font = '600 11px "JetBrains Mono", monospace';
     ctx.fillText(drive.district.slice(0, 14), cx, cy - 42);
 
@@ -646,12 +653,12 @@ export function createHud(container: HTMLElement, callbacks: HudCallbacks): HudC
     ctx.font = '700 44px "Barlow Condensed", sans-serif';
     ctx.fillText(String(Math.round(drive.speedKmh)), cx, cy + 4);
 
-    ctx.fillStyle = 'rgba(218,226,232,0.65)';
+    ctx.fillStyle = 'rgba(218,226,232,0.62)';
     ctx.font = '600 11px "JetBrains Mono", monospace';
     ctx.fillText('KM/H', cx, cy + 28);
 
-    ctx.fillStyle = '#ffd085';
-    ctx.font = '700 13px "JetBrains Mono", monospace';
+    ctx.fillStyle = 'rgba(232,238,244,0.84)';
+    ctx.font = '600 12px "JetBrains Mono", monospace';
     ctx.fillText(`GEAR ${drive.gear}`, cx, cy + 52);
   }
 
@@ -668,10 +675,11 @@ export function createHud(container: HTMLElement, callbacks: HudCallbacks): HudC
     const { drive, road, waypoint, traffic, cameraMode, buildings, deliveriesDone, time } = params;
     const isCockpit = cameraMode === 'cockpit';
 
-    // Hide round tachometer in Cockpit view so the 3D amber instrument cluster shines (Frame 4 & 7!)
+    // Hide round tachometer & left dispatch clutter in Cockpit view so 3D gauges + wing mirror shine!
     tachWrap.classList.toggle('hidden', isCockpit);
     districtCompact.classList.toggle('hidden', !isCockpit);
     districtCompact.textContent = drive.district;
+    stageDrive.classList.toggle('cockpit-clean', isCockpit);
 
     if (!isCockpit) {
       drawTachometer(drive);

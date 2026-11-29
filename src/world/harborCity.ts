@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import '../third_party/harbour-water.js';
 import type { HarbourWaterInstance } from '../third_party/types';
@@ -698,9 +699,42 @@ function buildControlRoom(group: THREE.Group, m: DockFinishes, textures: Texture
       desk.beam(m.iron, [x, 0.07, 0.65], [x, 0.04, 2.8], 0.032, true);
     }
   }
-  room.post(m.iron, 0, 0.017, 0, 0.79, 0.034);
-  room.post(m.zinc, 0, 0.031, 0, 0.78, 0.006);
-  room.post(floor, 0, 0.037, 0, 0.771, 0.008);
+  // Distinct dark charcoal circular turntable pad matching original Shift Register Control Room!
+  const padMat = metal(0x282c31, 0.22, 0.62);
+  room.post(m.iron, 0, 0.017, 0, 0.96, 0.034);
+  room.post(m.zinc, 0, 0.032, 0, 0.945, 0.007);
+  room.post(padMat, 0, 0.037, 0, 0.932, 0.009);
+
+  // Softly feathered warm golden-cream Venetian-blind floor sunlight bars cast across the right slatted floor!
+  const goboCv = document.createElement('canvas');
+  goboCv.width = 512; goboCv.height = 512;
+  const gx = goboCv.getContext('2d')!;
+  gx.clearRect(0, 0, 512, 512);
+  gx.filter = 'blur(8px)';
+  for (let i = 0; i < 9; i++) {
+    const y0 = 52 + i * 46;
+    const grad = gx.createLinearGradient(0, y0, 512, y0 + 24);
+    grad.addColorStop(0, 'rgba(255, 224, 174, 0.0)');
+    grad.addColorStop(0.28, 'rgba(255, 232, 190, 0.72)');
+    grad.addColorStop(0.72, 'rgba(255, 226, 178, 0.56)');
+    grad.addColorStop(1, 'rgba(255, 220, 168, 0.0)');
+    gx.fillStyle = grad;
+    gx.fillRect(24, y0, 464, 18);
+  }
+  const goboTex = new THREE.CanvasTexture(goboCv);
+  goboTex.colorSpace = THREE.SRGBColorSpace;
+  const goboMat = new THREE.MeshBasicMaterial({
+    map: goboTex,
+    transparent: true,
+    opacity: 0.14,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const goboPlane = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 3.4), goboMat);
+  goboPlane.rotation.x = -Math.PI / 2;
+  goboPlane.rotation.z = -0.22;
+  goboPlane.position.set(-1.95, 0.036, 0.85);
+  group.add(goboPlane);
   batch.finish();
 
   const turntablePivot = new THREE.Group();
@@ -1053,18 +1087,20 @@ export function createHarborWorld(
   }
 
   const ochre = metal(0x987343, 0.58, 0.35);
+  const mistSteel = metal(0x5b646d, 0.42, 0.56);
   const cranePlacements: [number, number, number, number][] = [
     [102, 26, -0.9, 0.88], [175, -40, -1.75, 1.06], [174, -184, -2.4, 0.94],
     [72, -162, 2.2, 0.9], [-152, -200, 0.7, 1], [-112, 28, 1.3, 0.85],
-    [22, -142, 0.4, 0.85], [24, 170, -1.36, 0.72], [39, 184, -1.08, 0.64],
+    [22, -142, 0.4, 0.85], [-26, 224, -1.28, 0.64], [-6, 242, -1.04, 0.56],
   ];
   cranePlacements.forEach(([x, z, yaw, scale], i) => {
     const crane = yard.at(x, 0, z, yaw, scale);
     crane.box(finishes.concrete, 0, -2.02, 0, 9.5, 4, 15);
-    buildHarborCrane(crane, finishes, i % 2 ? ochre : finishes.rust);
+    const tone = i >= 7 ? mistSteel : i % 2 ? ochre : finishes.rust;
+    buildHarborCrane(crane, finishes, tone);
   });
-  // Timber quay beneath the two outer-roadstead cranes, across open water from the stage.
-  timberPier(yard.at(18, -0.56, 167, 0.77), finishes, 5.5, 31);
+  // Timber quay beneath the two distant outer-roadstead cranes across open water from Motor Pool.
+  timberPier(yard.at(-16, -0.56, 228, 0.77), finishes, 5.5, 34);
 
   // 8. STACKED SHIPPING CONTAINERS (Instanced for crisp draw-call efficiency!)
   const containerColors = [0x823a31, 0x384e5e, 0x9b7239, 0x455649, 0x8f9496, 0x5c3e45];
@@ -1283,35 +1319,35 @@ export function createHarborWorld(
     });
   }
 
-  // 13. DIEGETIC MISSION WAYPOINT BEACON (Sleek thin maritime amber ring, non-intrusive!)
+  // 13. DIEGETIC MISSION WAYPOINT BEACON (Ultra-subtle cinematic amber ring — never overpowers Night Watch!)
   const waypointMarker = new THREE.Group();
   const wpRingMat = new THREE.MeshBasicMaterial({
     color: 0xffb84d,
     transparent: true,
-    opacity: 0.48,
+    opacity: 0.11,
     side: THREE.DoubleSide,
     depthWrite: false,
   });
-  const wpRing = new THREE.Mesh(new THREE.RingGeometry(2.74, 2.86, 48), wpRingMat);
+  const wpRing = new THREE.Mesh(new THREE.RingGeometry(2.78, 2.84, 48), wpRingMat);
   wpRing.rotation.x = -Math.PI / 2;
-  wpRing.position.y = 0.07;
+  wpRing.position.y = 0.06;
   waypointMarker.add(wpRing);
 
   const wpInnerMat = new THREE.MeshBasicMaterial({
     color: 0xffb84d,
     transparent: true,
-    opacity: 0.24,
+    opacity: 0.06,
     side: THREE.DoubleSide,
     depthWrite: false,
   });
-  const wpBeam = new THREE.Mesh(new THREE.RingGeometry(1.75, 1.83, 40), wpInnerMat);
+  const wpBeam = new THREE.Mesh(new THREE.RingGeometry(1.82, 1.86, 40), wpInnerMat);
   wpBeam.rotation.x = -Math.PI / 2;
-  wpBeam.position.y = 0.068;
+  wpBeam.position.y = 0.058;
   waypointMarker.add(wpBeam);
   group.add(waypointMarker);
 
-  // 14. 3D FALLING RAIN STREAK VOLUME (1,200 crisp wind-slanted rain lines following camera!)
-  const rainCount = 1200;
+  // 14. 3D FALLING RAIN STREAK VOLUME (Subtle fine coastal drizzle wisps following camera!)
+  const rainCount = 640;
   const rainSpan = 56;
   const rainHeight = 28;
   const rainPositions = new Float32Array(rainCount * 6);
@@ -1324,14 +1360,71 @@ export function createHarborWorld(
   const rainGeo = new THREE.BufferGeometry();
   rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPositions, 3));
   const rainMat = new THREE.LineBasicMaterial({
-    color: 0xc2d4df,
+    color: 0xbacbd6,
     transparent: true,
-    opacity: 0.32,
+    opacity: 0.14,
     depthWrite: false,
   });
   const rainLines = new THREE.LineSegments(rainGeo, rainMat);
   rainLines.frustumCulled = false;
   scene.add(rainLines);
+
+  // Load Blender 5.3.0 high-poly hero harbor props (LockLantern, CableDrum, Bollards, Fractured Basalt)
+  new GLTFLoader().load(
+    '/assets/models/harbor_props.glb',
+    (gltf) => {
+      const srcLantern = gltf.scene.getObjectByName('LockLantern');
+      const srcDrum = gltf.scene.getObjectByName('CableDrum');
+      const srcBollard = gltf.scene.getObjectByName('Bollard');
+      const srcRockA = gltf.scene.getObjectByName('BreakwaterRockA');
+      const srcRockB = gltf.scene.getObjectByName('BreakwaterRockB');
+
+      // Hero green-enamel lock tank bulkhead lantern right along South Lock curve (frame_03.jpg!)
+      if (srcLantern) {
+        for (const [lt, side] of [[0.036, 1], [0.068, 1], [0.96, 1]] as const) {
+          const s = road.sampleAtT(lt);
+          const pos = s.point.clone().addScaledVector(s.right, side * (road.roadWidth * 0.5 + 1.35));
+          const inst = srcLantern.clone(true);
+          inst.position.set(pos.x, 0.78, pos.z);
+          inst.rotation.y = Math.atan2(-s.right.x * side, -s.right.z * side);
+          inst.scale.setScalar(1.25);
+          group.add(inst);
+        }
+      }
+      // Hero Blender cable drums inside Berth 06 & Cable Winding glowing garage bays
+      if (srcDrum) {
+        for (const [dx, dz, rot] of [[151.5, -72, -Math.PI / 2], [150.5, -132, -Math.PI / 2], [24, -246.5, 0]] as const) {
+          const inst = srcDrum.clone(true);
+          inst.position.set(dx, 0.0, dz);
+          inst.rotation.y = rot;
+          group.add(inst);
+        }
+      }
+      // Cast-iron maritime bollards framing Motor Pool waterfront quay (frame_02.jpg)
+      if (srcBollard) {
+        for (const [bx, bz] of [[12, 68.5], [22, 68.5], [33, 68.5], [43, 68.5]] as const) {
+          const inst = srcBollard.clone(true);
+          inst.position.set(bx, 0.0, bz);
+          group.add(inst);
+        }
+      }
+      // Fractured coastal basalt rocks along Motor Pool & Control Room breakwater edge
+      if (srcRockA && srcRockB) {
+        for (let i = 0; i < 16; i++) {
+          const u = i / 15;
+          const rx = THREE.MathUtils.lerp(-22, 58, u);
+          const rz = 73.5 + Math.sin(u * Math.PI * 3.1) * 3.2;
+          const inst = (i % 2 === 0 ? srcRockA : srcRockB).clone(true);
+          inst.position.set(rx, -0.55 + seeded(i * 5.3) * 0.45, rz);
+          inst.rotation.set(0, seeded(i * 9.1) * Math.PI * 2, 0);
+          inst.scale.setScalar(1.35 + seeded(i * 3.7) * 1.1);
+          group.add(inst);
+        }
+      }
+    },
+    undefined,
+    () => { /* Optional Blender hero prop enhancement */ },
+  );
 
   // Lamp brightness & weather sync
   let currentLampStrength = 0.8;
@@ -1343,7 +1436,7 @@ export function createHarborWorld(
     wu.sky.value.setHex(preset.waterSky);
 
     windowMat.emissiveIntensity = preset.windowGlow;
-    rainMat.opacity = Math.min(0.55, preset.rain * 0.38);
+    rainMat.opacity = Math.min(0.13, preset.rain * 0.11);
 
     bulbMat.emissiveIntensity = 1.6 + preset.lampStrength * 2.2;
     poolMat.opacity = 0.08 + preset.lampStrength * 0.04;

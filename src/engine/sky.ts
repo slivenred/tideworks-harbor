@@ -161,9 +161,9 @@ const SKY_VERT = /* glsl */ `
 
 const SKY_FRAG = /* glsl */ `
   varying vec3 vDir;
-  uniform sampler2D uNoise;
+  uniform sampler2D uNoise, uPano;
   uniform vec3 uZenith, uMid, uHorizon, uCloudTint, uSunColor, uSunDir, uGround;
-  uniform float uTime, uSunGlow, uWind, uRibbon, uSodium;
+  uniform float uTime, uSunGlow, uWind, uRibbon, uSodium, uPanoMix;
 
   float noiseAt(vec2 p) {
     vec2 f = fract(p);
@@ -205,6 +205,14 @@ const SKY_FRAG = /* glsl */ `
     }
     sky = mix(sky,uGround,smoothstep(.0,.14,-d.y));
 
+    // Blend in true 2K photographic equirectangular maritime storm sky once loaded!
+    if (uPanoMix > 0.01) {
+      float lon = atan(d.z, d.x) / (6.2831853) + 0.5 + uTime * 0.00055 * uWind;
+      float lat = asin(clamp(d.y, -1.0, 1.0)) / 3.14159265 + 0.5;
+      vec3 photoSky = texture2D(uPano, vec2(fract(lon), clamp(lat, 0.002, 0.998))).rgb;
+      sky = mix(sky, photoSky, uPanoMix);
+    }
+
     #ifdef HARBOR_ENV_CAPTURE
       // Angular HDR sources shape a narrow highlight along bodywork. The room
       // below the horizon stays dark, with a few warm berth openings across it.
@@ -235,8 +243,13 @@ export interface SkySystem {
 
 export function createSkySystem(scene: THREE.Scene): SkySystem {
   const wet = attachHarborWetReflections(scene);
+  const fallbackPano = new THREE.DataTexture(new Uint8Array([120, 128, 134, 255]), 1, 1);
+  fallbackPano.needsUpdate = true;
+
   const uniforms = {
     uNoise: { value: cloudLattice() },
+    uPano: { value: fallbackPano as THREE.Texture },
+    uPanoMix: { value: 0.0 },
     uGround: { value: new THREE.Color(WEATHER_PRESETS.quayside.hemiGround) },
     uWind: { value: WEATHER_PRESETS.quayside.wind },
     uRibbon: { value: 2.8 }, uSodium: { value: 1.6 },
@@ -249,6 +262,41 @@ export function createSkySystem(scene: THREE.Scene): SkySystem {
     uTime: { value: 0 },
     uSunGlow: { value: 1.0 },
   };
+
+  // Preload 2K photographic equirectangular storm panoramas per weather preset
+  const panoUrls: Record<WeatherId, string> = {
+    quayside: '/assets/textures/sky_overcast.jpg',
+    dusk: '/assets/textures/sky_dusk.jpg',
+    night: '/assets/textures/sky_night.jpg',
+    squall: '/assets/textures/sky_squall.jpg',
+  };
+  const panoTextures = new Map<WeatherId, THREE.Texture>();
+  const texLoader = new THREE.TextureLoader();
+  let lastRenderer: THREE.WebGLRenderer | null = null;
+  let lastScene: THREE.Scene | null = null;
+
+  (Object.keys(panoUrls) as WeatherId[]).forEach((wid) => {
+    texLoader.load(panoUrls[wid], (tex) => {
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.mapping = THREE.EquirectangularReflectionMapping;
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.ClampToEdgeWrapping;
+      tex.minFilter = THREE.LinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      panoTextures.set(wid, tex);
+      // Invalidate procedural env cache for this preset so PMREM upgrades to real photographic sky!
+      const oldRt = envCache.get(wid);
+      if (oldRt) {
+        oldRt.dispose();
+        envCache.delete(wid);
+      }
+      if (current.id === wid && lastRenderer && lastScene) {
+        uniforms.uPano.value = tex;
+        uniforms.uPanoMix.value = 0.92;
+        lastScene.environment = getOrBuildEnv(current, lastRenderer);
+      }
+    });
+  });
 
   const domeGeo = new THREE.SphereGeometry(720, 48, 32);
   const domeMat = new THREE.ShaderMaterial({
@@ -308,8 +356,17 @@ export function createSkySystem(scene: THREE.Scene): SkySystem {
   }
 
   function applyWeather(id: WeatherId, renderer: THREE.WebGLRenderer, targetScene: THREE.Scene): WeatherPreset {
+    lastRenderer = renderer;
+    lastScene = targetScene;
     const preset = WEATHER_PRESETS[id];
     current = preset;
+    const loadedPano = panoTextures.get(id);
+    if (loadedPano) {
+      uniforms.uPano.value = loadedPano;
+      uniforms.uPanoMix.value = 0.92;
+    } else {
+      uniforms.uPanoMix.value = 0.0;
+    }
     uniforms.uZenith.value.setHex(preset.zenith);
     uniforms.uMid.value.setHex(preset.midSky);
     uniforms.uHorizon.value.setHex(preset.horizon);

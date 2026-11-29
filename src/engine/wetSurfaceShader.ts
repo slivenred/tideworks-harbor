@@ -94,47 +94,50 @@ vec3 wetGeometryNormal = inverseTransformDirection(nonPerturbedNormal, viewMatri
 float wetFilm = uReflReady * uWetness * smoothstep(.70,.96,abs(wetGeometryNormal.y));
 if (wetFilm > .001) {
   if (wetNormal.y < 0.) wetNormal = -wetNormal;
-  float rough = clamp(roughnessFactor, .04, 1.);
-  float puddleMask = 1.0 - smoothstep(0.08, 0.36, roughnessFactor);
+  float rough = clamp(roughnessFactor, .06, 1.);
+  float puddleMask = 1.0 - smoothstep(0.06, 0.48, roughnessFactor);
   #ifdef WET_RIPPLES
-    wetNormal.xz += wetRing(wetWorldPos.xz * 3.2) * .021 * uRain * puddleMask;
+    wetNormal.xz += wetRing(wetWorldPos.xz * 3.2) * .018 * uRain * puddleMask;
     wetNormal = normalize(wetNormal);
   #endif
   vec4 projected = uReflMatrix * vec4(wetWorldPos, 1.);
   // Project the difference between perturbed and ideal reflection directions.
   // Projecting a direction as well as a point keeps distortion aligned as the camera turns.
   vec3 deviation = reflect(-wetView,wetNormal) - reflect(-wetView,vec3(0.,1.,0.));
-  vec4 disturbed = projected + uReflMatrix * vec4(deviation * min(8.,projected.w * .13),0.);
+  vec4 disturbed = projected + uReflMatrix * vec4(deviation * min(8.,projected.w * .14),0.);
   vec2 uv = disturbed.xy / max(disturbed.w,.001);
   vec2 edge = min(uv,1. - uv);
   float valid = smoothstep(0.,.018,min(edge.x,edge.y)) * step(.001,disturbed.w);
-  vec2 blur = uReflTexel * smoothstep(.08,.62,rough) * vec2(2.2,4.8);
-  vec3 mirror = .40 * texture2D(uReflTex,uv).rgb
-    + .15 * (texture2D(uReflTex,uv + vec2(blur.x,0.)).rgb + texture2D(uReflTex,uv - vec2(blur.x,0.)).rgb
+  vec2 blur = uReflTexel * (0.45 + smoothstep(.06,.58,rough)) * vec2(2.8,5.8);
+  vec3 mirror = .36 * texture2D(uReflTex,uv).rgb
+    + .16 * (texture2D(uReflTex,uv + vec2(blur.x,0.)).rgb + texture2D(uReflTex,uv - vec2(blur.x,0.)).rgb
            + texture2D(uReflTex,uv + vec2(0.,blur.y)).rgb + texture2D(uReflTex,uv - vec2(0.,blur.y)).rgb);
   #if defined(USE_FOG) && defined(FOG_EXP2)
     // The capture already includes the eye-to-film fog leg. Three applies it again downstream.
     float transmit = exp(-pow(uFogDensity * vFogDepth,2.));
     mirror = max(vec3(0.), (mirror - uFogColor * (1. - transmit)) / max(.025,transmit));
   #endif
-  float fresnel = .021 + .979 * pow(1. - clamp(dot(wetNormal,wetView),0.,1.),5.);
-  float filmWeight = wetFilm * mix(.55, uPuddleBoost,puddleMask);
-  outgoingLight = mix(outgoingLight, mirror, clamp(fresnel * filmWeight * valid * uReflectionStrength,0.,1.));
+  // Darken broad overcast sky reflection on wet charcoal tarmac so asphalt reads satin-wet, never snowy chrome!
+  mirror = (mirror / (vec3(1.0) + mirror * 0.28)) * 0.66;
+  float fresnel = .03 + .85 * pow(1. - clamp(dot(wetNormal,wetView),0.,1.),4.2);
+  float filmWeight = wetFilm * mix(.44, uPuddleBoost, puddleMask);
+  outgoingLight = mix(outgoingLight, mirror, clamp(fresnel * filmWeight * valid * uReflectionStrength,0.,0.68));
 
   vec2 along = wetView.xz / max(.001,length(wetView.xz));
   vec3 glints = vec3(0.);
   for (int i = 0; i < 8; i++) {
     if (i >= uLampCount) break;
-    glints += uLampColors[i] * wetStreak(uLampPositions[i]-wetWorldPos,wetView,wetNormal,along,rough,.16);
+    glints += uLampColors[i] * wetStreak(uLampPositions[i]-wetWorldPos,wetView,wetNormal,along,max(rough,0.18),.18);
   }
-  if (uPlayerTailPower > .001) {
-    vec3 ray = reflect(-wetView,wetNormal);
-    vec3 hit = wetWorldPos + ray * (uPlayerTailPos.y - wetWorldPos.y) / max(ray.y,.035);
-    float onBar = clamp(dot(hit - uPlayerTailPos,uPlayerTailRight), -uTailHalfWidth,uTailHalfWidth);
-    vec3 toBar = uPlayerTailPos + onBar * uPlayerTailRight - wetWorldPos;
-    glints += uPlayerTailColor * uPlayerTailPower * wetStreak(toBar,wetView,wetNormal,along,rough,.045);
-  }
-  outgoingLight += glints * filmWeight;
+    if (uPlayerTailPower > .001) {
+      vec3 ray = reflect(-wetView,wetNormal);
+      vec3 hit = wetWorldPos + ray * (uPlayerTailPos.y - wetWorldPos.y) / max(ray.y,.035);
+      float onBar = clamp(dot(hit - uPlayerTailPos,uPlayerTailRight), -uTailHalfWidth,uTailHalfWidth);
+      vec3 toBar = uPlayerTailPos + onBar * uPlayerTailRight - wetWorldPos;
+      // Rich wide rough-asphalt amber-orange reflection pool behind the rear LED bar (no blown-out white hotspot!)
+      glints += uPlayerTailColor * (uPlayerTailPower * 4.1) * wetStreak(toBar,wetView,wetNormal,along,max(rough, 0.30),.17);
+    }
+  outgoingLight += glints * mix(0.65, 1.05, puddleMask) * wetFilm;
 }
 `;
 
@@ -171,8 +174,8 @@ export function createWetReflectionSystem(renderer: THREE.WebGLRenderer, scene: 
     mat.onBeforeCompile = function(shader, webgl) {
       compile.call(this, shader, webgl);
       Object.assign(shader.uniforms, uniforms, {
-        uReflectionStrength: { value: opts.reflectionStrength ?? 0.68 },
-        uPuddleBoost: { value: opts.puddleBoost ?? 0.94 },
+        uReflectionStrength: { value: opts.reflectionStrength ?? 0.46 },
+        uPuddleBoost: { value: opts.puddleBoost ?? 0.74 },
       });
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', '#include <common>\n' + (ripples ? '#define WET_RIPPLES\n' : '') + WET_PARS)

@@ -40,7 +40,7 @@ export const FLEET_CATALOG: FleetCatalogEntry[] = [
     design: soundingCourier,
     archClearance: 0.047,
     outfits: [
-      { id: 'graphite', label: 'Graphite · Sounding', paint: '#565d62', trim: '#282d30', metalness: 0.58, roughness: 0.24, clearcoat: 0.9 },
+      { id: 'graphite', label: 'Graphite · Sounding', paint: '#666f76', trim: '#252a2e', metalness: 0.62, roughness: 0.21, clearcoat: 0.94 },
       { id: 'sandstone', label: 'Sandstone · Survey', paint: '#c4b89f', trim: '#2e3534', metalness: 0.38, roughness: 0.28, clearcoat: 0.85 },
       { id: 'oxide', label: 'Oxide · Night Run', paint: '#7c3930', trim: '#222628', metalness: 0.5, roughness: 0.26, clearcoat: 0.9 },
       { id: 'slate', label: 'Harbor Slate · Stealth', paint: '#354049', trim: '#1d2226', metalness: 0.65, roughness: 0.22, clearcoat: 0.92 },
@@ -418,6 +418,9 @@ function buildCabin(entry: FleetCatalogEntry, die: Stamping, paint: Material, tr
     bevel(g,interior,v(x,seatY+.02,seatZ-.18),.415,.44,.14,.065).rotation.x=-.15;
     bevel(g,interior,v(x,Math.min(c.roof-.13,seatY+.285),seatZ-.22),.22,.14,.115,.045);
   }
+  // Dark interior rear bulkhead & parcel shelf so no bright painted inner wall peeks through windshield!
+  bevel(g,interior,v(0,seatY-.06,c.back+.28),c.width*1.76,.36,.28,.04);
+  bevel(g,interior,v(0,seatY-.22,(c.back+c.front)*.5),c.width*1.82,.10,c.front-c.back-.22,.03);
   const dashY=die.sample(c.front).deck+.012;
   bevel(g,interior,v(0,dashY,c.front-.14),c.width*2,.14,.28,.063);
   const rim=part(g,new THREE.TorusGeometry(.15,.015,10,44),rubber,v(c.width*.51,dashY-.028,c.front-.39));
@@ -527,8 +530,8 @@ export function buildProceduralVehicle(entry: FleetCatalogEntry, textures: Textu
   const interior=new THREE.MeshStandardMaterial({color:0x17191c,roughness:.88});
   const steel=new THREE.MeshPhysicalMaterial({color:new THREE.Color(.56,.57,.58),metalness:1,roughness:.27,anisotropy:.52});
   const alloy=new THREE.MeshStandardMaterial({color:0x9da3a8,metalness:1,roughness:.32,side:THREE.DoubleSide});
-  const glass=new THREE.MeshPhysicalMaterial({color:0x1f2d34,metalness:.14,roughness:.09,clearcoat:1,
-    transparent:true,opacity:.62,depthWrite:false,side:THREE.DoubleSide});
+  const glass=new THREE.MeshPhysicalMaterial({color:0x162228,metalness:.16,roughness:.06,clearcoat:1,
+    transparent:true,opacity:.74,depthWrite:false,side:THREE.DoubleSide});
   const lens=glass.clone();lens.color.setHex(0xe5f2fc);lens.opacity=.21;lens.roughness=.055;
   const light=(color:number,emissive:number,intensity:number)=>new THREE.MeshStandardMaterial({color,emissive,emissiveIntensity:intensity,roughness:.20});
   const headlightMat=light(0xf4ebcf,0xffecd0,2),tailBarMat=light(mica?0xa20b21:0xe6541c,mica?0xfa1237:0xff5215,2.1);
@@ -632,7 +635,7 @@ export function buildProceduralVehicle(entry: FleetCatalogEntry, textures: Textu
       opticalCenters.push(face(.49,.49));
       const guide=(t:number)=>end(nose,side*mix(.55,.90,t)*nose.halfWidth,nose.rocker+.128,.066-.055*t*t);
       tube(fittings,rubber,run(8,guide),.017);
-      tube(fittings,headlightMat,run(8,t=>guide(t).add(v(0,.001,.011))),.0065);
+      tube(fittings,trimMaterial,run(8,t=>guide(t).add(v(0,.001,.011))),.006);
     } else {
       const p=end(nose,side*nose.halfWidth*.67,mix(nose.shoulder,nose.rocker,.22),.006);
       bevel(fittings,rubber,p,.37,.133,.085,.031);
@@ -687,17 +690,18 @@ export function buildProceduralVehicle(entry: FleetCatalogEntry, textures: Textu
   const pocket=end(tail,0,bumperY,.080);
   bevel(fittings,rubber,pocket,.408,.149,.031,.014);
   const plate=textures.makeLicensePlate(design.plate);
-  const plateMat=new THREE.MeshStandardMaterial({map:plate,emissiveMap:plate,emissive:0xfff4e1,emissiveIntensity:.32,roughness:.45});
+  const plateMat=new THREE.MeshStandardMaterial({color:0xb2b8be,map:plate,emissiveMap:plate,emissive:0xc8cfd6,emissiveIntensity:.018,roughness:.74,metalness:.06});
   const plateMesh=part(fittings,new THREE.PlaneGeometry(.354,.119),plateMat,pocket.clone().add(v(0,-.005,-.016)));plateMesh.rotation.y=pi;
   bevel(fittings,trimMaterial,pocket.clone().add(v(0,.065,-.02)),.27,.023,.044,.009);
-  const plateLight=new THREE.MeshBasicMaterial({color:0xfff1d4});
+  const plateLight=new THREE.MeshBasicMaterial({color:0x78766e});
   for(const x of [-.093,.093]) bevel(fittings,plateLight,pocket.clone().add(v(x,.052,-.028)),.034,.005,.012,.002);
   const nitroFlames:THREE.Mesh[]=[];
   const flameMat=new THREE.MeshBasicMaterial({color:0xffad52,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false});
+  const exhaustMat=new THREE.MeshPhysicalMaterial({color:new THREE.Color(.28,.29,.30),metalness:.92,roughness:.34});
   for(const x of kite?[-.58,-.45,.45,.58]:latch?[-.52,.52]:[-.46]){
     const p=end(tail,x,bumperY-.134,.082);
     const profile=[[.045,-.12],[.052,-.083],[.054,.010],[.052,.019],[.047,.021],[.044,.014],[.042,-.088]];
-    const tip=part(fittings,new THREE.LatheGeometry(profile.map(([r,t])=>new THREE.Vector2(r,t)),32),steel,p);
+    const tip=part(fittings,new THREE.LatheGeometry(profile.map(([r,t])=>new THREE.Vector2(r,t)),32),exhaustMat,p);
     tip.rotation.x=-pi/2;
     const soot=part(fittings,new THREE.CircleGeometry(.044,24),rubber,p.clone().add(v(0,0,.069)));soot.rotation.y=pi;
     if(!traffic){
@@ -774,6 +778,44 @@ export function buildProceduralVehicle(entry: FleetCatalogEntry, textures: Textu
     root.add(upright);if(mount.z>0)frontWheelSteer.push(upright);wheelSpins.push(hub);wheelRadii.push(r);
   }
   root.traverse(obj=>{if(obj instanceof THREE.Mesh){obj.castShadow=!traffic && !obj.material.transparent;obj.receiveShadow=!traffic;}});
+
+  // Multi-layer dark Ambient Occlusion Contact Shadow grounded tightly under all 4 tires & chassis floorpan!
+  const aoCanvas = document.createElement('canvas');
+  aoCanvas.width = 256; aoCanvas.height = 256;
+  const aoCtx = aoCanvas.getContext('2d')!;
+  aoCtx.clearRect(0, 0, 256, 256);
+  // Broad soft chassis underbody occlusion
+  const bodyGrad = aoCtx.createRadialGradient(128, 128, 18, 128, 128, 118);
+  bodyGrad.addColorStop(0, 'rgba(0, 0, 0, 0.88)');
+  bodyGrad.addColorStop(0.58, 'rgba(0, 0, 0, 0.62)');
+  bodyGrad.addColorStop(0.82, 'rgba(0, 0, 0, 0.20)');
+  bodyGrad.addColorStop(1, 'rgba(0, 0, 0, 0.0)');
+  aoCtx.fillStyle = bodyGrad;
+  aoCtx.fillRect(0, 0, 256, 256);
+  // Extra deep wheel-patch contact shadows at the 4 corners
+  for (const [wx, wy] of [[58, 56], [198, 56], [58, 200], [198, 200]]) {
+    const wg = aoCtx.createRadialGradient(wx, wy, 4, wx, wy, 36);
+    wg.addColorStop(0, 'rgba(0, 0, 0, 0.92)');
+    wg.addColorStop(1, 'rgba(0, 0, 0, 0.0)');
+    aoCtx.fillStyle = wg;
+    aoCtx.fillRect(wx - 36, wy - 36, 72, 72);
+  }
+  const aoTex = new THREE.CanvasTexture(aoCanvas);
+  owned.push(aoTex);
+  const aoMat = new THREE.MeshBasicMaterial({
+    map: aoTex,
+    transparent: true,
+    opacity: 0.84,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -3,
+  });
+  const aoPlane = new THREE.Mesh(new THREE.PlaneGeometry(design.beam * 1.38, design.length * 1.2), aoMat);
+  aoPlane.rotation.x = -pi / 2;
+  aoPlane.position.y = 0.032;
+  aoPlane.renderOrder = 2;
+  root.add(aoPlane);
+
   const headlightSpots:THREE.SpotLight[]=[];
   let brakePointLight:THREE.PointLight|null=null,roadGlowMat:THREE.MeshBasicMaterial|null=null,roadGlowMesh:THREE.Mesh|null=null;
   if(!traffic){
@@ -781,22 +823,22 @@ export function buildProceduralVehicle(entry: FleetCatalogEntry, textures: Textu
       const spot=new THREE.SpotLight(0xffedd3,24,52,pi*.24,.65,1.35);spot.position.copy(p);
       spot.target.position.set(p.x,.02,h+20);chassisGroup.add(spot,spot.target);headlightSpots.push(spot);
     }
-    brakePointLight=new THREE.PointLight(0xff5218,4.5,11,1.7);brakePointLight.position.set(0,rearY,-h-.35);chassisGroup.add(brakePointLight);
+    brakePointLight=new THREE.PointLight(0xff4a16,0.9,8.5,2.0);brakePointLight.position.set(0,0.34,-h-.58);chassisGroup.add(brakePointLight);
     const glow=makeRoadGlowTexture();owned.push(glow);
-    roadGlowMat=new THREE.MeshBasicMaterial({map:glow,color:0xff722c,transparent:true,opacity:.34,blending:THREE.AdditiveBlending,depthWrite:false});
-    roadGlowMesh=part(root,new THREE.PlaneGeometry(2.5,4.8),roadGlowMat,v(0,.035,-h-2.07));roadGlowMesh.rotation.x=-pi/2;
+    roadGlowMat=new THREE.MeshBasicMaterial({map:glow,color:0xff581e,transparent:true,opacity:.32,blending:THREE.AdditiveBlending,depthWrite:false});
+    roadGlowMesh=part(root,new THREE.PlaneGeometry(2.15,4.9),roadGlowMat,v(0,.046,-h-2.18));roadGlowMesh.rotation.x=-pi/2;
   }
   const setOutfit=(next:VehicleOutfit)=>{
     paintMaterial.color.set(next.paint);paintMaterial.metalness=next.metalness;paintMaterial.roughness=next.roughness;
     paintMaterial.clearcoat=next.clearcoat;trimMaterial.color.set(next.trim);
   };
   const setLightsState:BuiltVehicle['setLightsState']=({braking,headlights,nightFactor,nitro})=>{
-    tailBarMat.emissive.setHex(mica?0xf81534:0xff5019);tailBarMat.emissiveIntensity=1.85+nightFactor*.55;
-    brakeLensMat.emissive.setHex(braking?0xff0627:0xab1029);brakeLensMat.emissiveIntensity=braking?5.5:.66;
-    headlightMat.emissiveIntensity=.23+headlights*2.6;
+    tailBarMat.emissive.setHex(mica?0xf81534:0xff5518);tailBarMat.emissiveIntensity=1.55+nightFactor*.45;
+    brakeLensMat.emissive.setHex(braking?0xff0822:0x9c1226);brakeLensMat.emissiveIntensity=braking?4.2:.42;
+    headlightMat.emissiveIntensity=.32+headlights*(0.90+nightFactor*1.20);
     headlightSpots.forEach(s=>s.intensity=headlights*(14+nightFactor*26));
-    if(brakePointLight){brakePointLight.color.setHex(braking?0xff1631:0xff6422);brakePointLight.intensity=(braking?7:2.4)*(.6+nightFactor*.65);}
-    if(roadGlowMat&&roadGlowMesh){roadGlowMat.color.setHex(0xff1e2c);roadGlowMat.opacity=braking?.28*(.55+nightFactor*.6):0;roadGlowMesh.visible=braking;roadGlowMesh.scale.y=braking?1.15:1;}
+    if(brakePointLight){brakePointLight.color.setHex(braking?0xff1d18:0xff4416);brakePointLight.intensity=(braking?1.45:0.72)*(.75+nightFactor*.45);}
+    if(roadGlowMat&&roadGlowMesh){roadGlowMat.color.setHex(braking?0xe82414:0xe64416);roadGlowMat.opacity=(braking?.22:.14)*(.75+nightFactor*.25);roadGlowMesh.visible=true;roadGlowMesh.scale.y=braking?1.18:1.0;}
     flameMat.opacity=nitro>.05?.64+Math.random()*.22:0;
     for(const cone of nitroFlames){cone.visible=nitro>.05;cone.scale.y=.70+nitro*.9;}
   };
