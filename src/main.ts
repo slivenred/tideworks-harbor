@@ -187,7 +187,7 @@ function mountCrewActor(crewId: CrewMember['id']): void {
   };
   const glbUrl = heroGlbMap[crewId];
   if (glbUrl) {
-    void loadCustomGlbActor(glbUrl)
+    void loadCustomGlbActor(glbUrl, crew.height)
       .then((loaded) => {
         if (reqToken !== crewLoadToken) return;
         if (crewActor) crewActor.bodyRig.visible = false; // Keep grounded contact shadow & scan ring!
@@ -634,6 +634,8 @@ declare global {
       setCamera: (c: CameraMode) => void;
       setWeather: (w: WeatherId) => void;
       setCrew: (id: CrewMember['id']) => void;
+      setCrewYaw: (yawRad: number, autoRotate?: boolean) => void;
+      loadCrewGlbUrl: (url: string) => Promise<void>;
       setVehicle: (id: FleetCatalogEntry['id'], outfitIdx?: number) => void;
       setCruiseDemo: (speedKmh: number, braking?: boolean, roadT?: number) => void;
       getState: () => Record<string, unknown>;
@@ -648,6 +650,21 @@ window.__tideworks = {
   setCamera: applyCameraMode,
   setWeather: applyWeather,
   setCrew: mountCrewActor,
+  setCrewYaw: (yawRad, autoRotate = false) => {
+    crewYaw = yawRad;
+    crewAutoRotate = autoRotate;
+    world.controlRoom.turntablePivot.rotation.y = crewYaw;
+  },
+  loadCrewGlbUrl: async (url) => {
+    const reqToken = ++crewLoadToken;
+    const loaded = await loadCustomGlbActor(url);
+    if (reqToken !== crewLoadToken) return;
+    if (customGlbGroup) world.controlRoom.turntablePivot.remove(customGlbGroup);
+    if (crewActor) crewActor.bodyRig.visible = false;
+    customGlbGroup = loaded.group;
+    customGlbMixer = loaded.mixer;
+    world.controlRoom.turntablePivot.add(customGlbGroup);
+  },
   setVehicle: (id, outfitIdx = 0) => mountPlayerVehicle(id, outfitIdx),
   setCruiseDemo: (speedKmh, braking = false, roadT) => {
     if (typeof roadT === 'number') {

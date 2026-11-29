@@ -1176,7 +1176,7 @@ export function makeCrewPortraitDataUrl(crew: CrewMember): string {
  * Supports optional Tripo 3D rigged GLB drop-in per MengTo's `image-to-3d-character` skill!
  * Automatically normalizes height to ~1.74m, grounds sole bounds at y = 0, and plays idle clip.
  */
-export async function loadCustomGlbActor(url: string): Promise<{
+export async function loadCustomGlbActor(url: string, targetH = 1.74): Promise<{
   group: THREE.Group;
   mixer: THREE.AnimationMixer | null;
 }> {
@@ -1187,6 +1187,16 @@ export async function loadCustomGlbActor(url: string): Promise<{
     if (child instanceof THREE.Mesh) {
       child.castShadow = true;
       child.receiveShadow = true;
+      const mats = Array.isArray(child.material) ? child.material : [child.material];
+      for (const m of mats) {
+        if (m instanceof THREE.MeshStandardMaterial) {
+          m.envMapIntensity = 1.18;
+          for (const t of [m.map, m.normalMap, m.roughnessMap, m.metalnessMap]) {
+            if (t) t.anisotropy = 8;
+          }
+          m.needsUpdate = true;
+        }
+      }
     }
   });
   const box = new THREE.Box3().setFromObject(model);
@@ -1194,7 +1204,6 @@ export async function loadCustomGlbActor(url: string): Promise<{
   const center = new THREE.Vector3();
   box.getSize(size);
   box.getCenter(center);
-  const targetH = 1.74;
   const s = size.y > 0.01 ? targetH / size.y : 1;
   model.scale.setScalar(s);
   model.position.set(-center.x * s, -box.min.y * s, -center.z * s);
