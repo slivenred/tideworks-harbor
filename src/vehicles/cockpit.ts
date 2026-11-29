@@ -422,14 +422,14 @@ export function createCockpitRig(textures:TextureBank):CockpitRig {
       shapeSweep(arm.geo,arm.curve,28,18,sleeveRadius,.89,ref);
     }
     if(p.wipersActive && p.rainIntensity>.1)phase=(phase+p.dt*(2.4+p.rainIntensity*1.4))%(2*pi);
-    const target=p.wipersActive && p.rainIntensity>.1?1.49-1.60*(.5-.5*Math.cos(phase)):1.49;
+    const target=p.wipersActive && p.rainIntensity>.1?1.36-1.52*(.5-.5*Math.cos(phase)):1.36;
     for(let i=0;i<wipers.length;i++)wipers[i].rotation.z=mix(wipers[i].rotation.z,target-.038*i,1-Math.exp(-18*p.dt));
-    if(target===1.49 && !p.wipersActive)phase=0;
+    if(target===1.36 && !p.wipersActive)phase=0;
     if(p.time-lastPaint>=.045 || p.time<lastPaint){cluster.draw(p);lastPaint=p.time;}
   };
   update({dt:0,time:0,steerAngle:0,speedKmh:0,rpmNorm:.12,gear:'N',boostNorm:0,headlightsOn:true,wipersActive:false,rainIntensity:0});
   return {root,cameraAnchor,cameraLookOffset,mirrorScreenMat,sideMirrorMat,setVehicleLabel,
-    setCrewStyle:crew=>{glove.color.set(crew.gloveColor);jacket.color.set(crew.jacketColor);},update,
+    setCrewStyle:crew=>{glove.color.set(crew.gloveColor);jacket.color.set(crew.jacketColor).multiplyScalar(0.32);},update,
     dispose:()=>{
       const mats=new Set<Mat>();
       root.traverse(o=>{if(o instanceof THREE.Mesh || o instanceof THREE.LineSegments){

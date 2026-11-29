@@ -171,8 +171,8 @@ export function createWetReflectionSystem(renderer: THREE.WebGLRenderer, scene: 
     mat.onBeforeCompile = function(shader, webgl) {
       compile.call(this, shader, webgl);
       Object.assign(shader.uniforms, uniforms, {
-        uReflectionStrength: { value: opts.reflectionStrength ?? 1 },
-        uPuddleBoost: { value: opts.puddleBoost ?? 1.18 },
+        uReflectionStrength: { value: opts.reflectionStrength ?? 0.68 },
+        uPuddleBoost: { value: opts.puddleBoost ?? 0.94 },
       });
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', '#include <common>\n' + (ripples ? '#define WET_RIPPLES\n' : '') + WET_PARS)

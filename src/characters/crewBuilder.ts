@@ -34,8 +34,8 @@ export const CREW_ROSTER: CrewMember[] = [
     jacketRoughness: 0.24,
     accentColor: '#d94538',
     pantsColor: '#1b1e22',
-    skinColor: '#c99b82',
-    hairColor: '#e4e8ec',
+    skinColor: '#b8866c',
+    hairColor: '#dde2e8',
     gloveColor: '#adb7be',
     visorColor: '#d43636',
     headStyle: 'hood_shades',
@@ -348,10 +348,10 @@ function wardrobe(c: CrewMember) {
     new THREE.MeshPhysicalMaterial({ color, roughness, metalness, ...options });
   const skin = new THREE.Color(c.skinColor);
   return {
-    shell: finish(c.jacketColor, c.id === 'vela' ? 0.34 : c.jacketRoughness, c.jacketMetalness, {
-      normalMap: c.id === 'iven' ? maps.leather : maps.ripstop, normalScale: new THREE.Vector2(0.48, 0.48),
-      roughnessMap: maps.roughness, sheen: 0.30, sheenColor: c.jacketColor, sheenRoughness: 0.55,
-      clearcoat: c.id === 'vela' ? 0.23 : 0.08, side: THREE.DoubleSide,
+    shell: finish(c.jacketColor, c.id === 'vela' ? 0.30 : c.jacketRoughness, c.jacketMetalness, {
+      normalMap: c.id === 'iven' ? maps.leather : maps.ripstop, normalScale: new THREE.Vector2(c.id === 'vela' ? 0.24 : 0.42, c.id === 'vela' ? 0.24 : 0.42),
+      roughnessMap: maps.roughness, sheen: 0.32, sheenColor: c.jacketColor, sheenRoughness: 0.52,
+      clearcoat: c.id === 'vela' ? 0.28 : 0.08, side: THREE.DoubleSide,
     }),
     leather: finish(c.pantsColor, 0.60, 0.06, { normalMap: maps.leather, normalScale: new THREE.Vector2(0.42, 0.42), roughnessMap: maps.roughness }),
     boot: finish('#27272a', 0.45, 0.07, { normalMap: maps.leather, normalScale: new THREE.Vector2(0.33, 0.33) }),
@@ -535,10 +535,10 @@ function sleeve(upper: THREE.Group, side: number, shoulder: number, c: CrewMembe
   ], { rows: 54, cols: 36, sculpt: (p, a, v) => {
     const window = bell((p.y + .231) / .108);
     const wave = 133 * p.y + 2.7 * sin(a - side * .6) + .85 * sin(2 * a + p.y * 9);
-    const fold = (.0025 * sin(6 * a + v * 4) + window * (.008 * sin(wave) + .003 * sin(1.9 * wave)))
+    const fold = (.0022 * sin(6 * a + v * 4) + window * (.0036 * sin(wave) + .0016 * sin(1.9 * wave)))
       * sin(Math.PI * v);
-    p.x += sin(a) * (fold + (bulk - 1) * .064);
-    p.z += cos(a) * (fold + (bulk - 1) * .066);
+    p.x += sin(a) * (fold + (bulk - 1) * .038);
+    p.z += cos(a) * (fold + (bulk - 1) * .040);
   } });
   const cuff = group(arm, side * .068, end + .001, short ? .009 : .040);
   loftProfile(cuff, short ? w.accent : pilot ? w.web : w.glove, [

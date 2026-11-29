@@ -647,6 +647,7 @@ function animate(now: number): void {
       nightFactor,
       nitro: 0,
     });
+    if (playerVehicle?.brakePointLight) playerVehicle.brakePointLight.intensity = 0;
   } else if (stage === 'drive' && playerVehicle) {
     const controls = menuOpen
       ? { throttle: 0, brake: 0, steerInput: 0, handbrake: true, nitro: false }

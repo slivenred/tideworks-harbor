@@ -87,9 +87,11 @@ body,
   gap: 10px;
   padding: 6px 14px;
   border-radius: 6px;
-  background: var(--glass-bg);
+  background: var(--glass-bg-strong);
   border: 1px solid var(--glass-border);
   backdrop-filter: blur(14px);
+  color: #edf1f4;
+  font-family: var(--font-mono);
   font-size: 11px;
   letter-spacing: 0.04em;
   cursor: pointer;

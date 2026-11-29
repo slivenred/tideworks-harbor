@@ -524,11 +524,11 @@ export function buildProceduralVehicle(entry: FleetCatalogEntry, textures: Textu
     clearcoat:outfit.clearcoat,clearcoatRoughness:.115,normalMap:traffic?null:textures.rainBeadNormal,normalScale:new THREE.Vector2(.072,.072)});
   const trimMaterial=new THREE.MeshStandardMaterial({color:outfit.trim,roughness:.50,metalness:.24});
   const rubber=new THREE.MeshStandardMaterial({color:0x131719,roughness:.72,side:THREE.DoubleSide});
-  const interior=new THREE.MeshStandardMaterial({color:0x27292a,roughness:.82});
+  const interior=new THREE.MeshStandardMaterial({color:0x17191c,roughness:.88});
   const steel=new THREE.MeshPhysicalMaterial({color:new THREE.Color(.56,.57,.58),metalness:1,roughness:.27,anisotropy:.52});
   const alloy=new THREE.MeshStandardMaterial({color:0x9da3a8,metalness:1,roughness:.32,side:THREE.DoubleSide});
-  const glass=new THREE.MeshPhysicalMaterial({color:0x607882,metalness:.09,roughness:.11,clearcoat:1,
-    transparent:true,opacity:.39,depthWrite:false,side:THREE.DoubleSide});
+  const glass=new THREE.MeshPhysicalMaterial({color:0x1f2d34,metalness:.14,roughness:.09,clearcoat:1,
+    transparent:true,opacity:.62,depthWrite:false,side:THREE.DoubleSide});
   const lens=glass.clone();lens.color.setHex(0xe5f2fc);lens.opacity=.21;lens.roughness=.055;
   const light=(color:number,emissive:number,intensity:number)=>new THREE.MeshStandardMaterial({color,emissive,emissiveIntensity:intensity,roughness:.20});
   const headlightMat=light(0xf4ebcf,0xffecd0,2),tailBarMat=light(mica?0xa20b21:0xe6541c,mica?0xfa1237:0xff5215,2.1);
@@ -796,7 +796,7 @@ export function buildProceduralVehicle(entry: FleetCatalogEntry, textures: Textu
     headlightMat.emissiveIntensity=.23+headlights*2.6;
     headlightSpots.forEach(s=>s.intensity=headlights*(14+nightFactor*26));
     if(brakePointLight){brakePointLight.color.setHex(braking?0xff1631:0xff6422);brakePointLight.intensity=(braking?7:2.4)*(.6+nightFactor*.65);}
-    if(roadGlowMat&&roadGlowMesh){roadGlowMat.color.setHex(braking?0xff2437:0xff7c32);roadGlowMat.opacity=(braking?.70:.32)*(.55+nightFactor*.6);roadGlowMesh.scale.y=braking?1.15:1;}
+    if(roadGlowMat&&roadGlowMesh){roadGlowMat.color.setHex(0xff1e2c);roadGlowMat.opacity=braking?.28*(.55+nightFactor*.6):0;roadGlowMesh.visible=braking;roadGlowMesh.scale.y=braking?1.15:1;}
     flameMat.opacity=nitro>.05?.64+Math.random()*.22:0;
     for(const cone of nitroFlames){cone.visible=nitro>.05;cone.scale.y=.70+nitro*.9;}
   };
