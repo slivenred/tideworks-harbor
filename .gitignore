@@ -1,0 +1,4 @@
+node_modules/
+dist/
+.ai-ref/
+.ai-handoff/
