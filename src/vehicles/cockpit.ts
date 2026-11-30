@@ -196,13 +196,13 @@ function instrumentDisplay() {
 export function createCockpitRig(textures:TextureBank):CockpitRig {
   const root=new THREE.Group(),fixed=new THREE.Group();root.add(fixed);
   const driver=.30;
-  const leather=new THREE.MeshStandardMaterial({color:0x2d3136,roughness:.60,normalMap:textures.leatherNormal,
-    normalScale:new THREE.Vector2(.18,.18),side:THREE.DoubleSide});
-  const trim=new THREE.MeshStandardMaterial({color:0x232629,roughness:.54,metalness:.18,side:THREE.DoubleSide});
-  const black=new THREE.MeshStandardMaterial({color:0x101315,roughness:.62});
-  const steel=new THREE.MeshPhysicalMaterial({color:new THREE.Color(.62,.63,.64),metalness:.92,roughness:.28,anisotropy:.54});
-  const graphite=new THREE.MeshStandardMaterial({color:0x34383d,metalness:.65,roughness:.40});
-  const stitch=new THREE.LineBasicMaterial({color:0x41464d,transparent:true,opacity:.24});
+  const leather=new THREE.MeshStandardMaterial({color:0x3b3531,roughness:.56,metalness:.06,normalMap:textures.leatherNormal,
+    normalScale:new THREE.Vector2(.24,.24),side:THREE.DoubleSide});
+  const trim=new THREE.MeshStandardMaterial({color:0x272523,roughness:.52,metalness:.20,side:THREE.DoubleSide});
+  const black=new THREE.MeshStandardMaterial({color:0x131416,roughness:.60});
+  const steel=new THREE.MeshPhysicalMaterial({color:new THREE.Color(.68,.67,.64),metalness:.90,roughness:.26,anisotropy:.54});
+  const graphite=new THREE.MeshStandardMaterial({color:0x393a3c,metalness:.62,roughness:.38});
+  const stitch=new THREE.LineBasicMaterial({color:0x605851,transparent:true,opacity:.32});
   const ivory=new THREE.MeshStandardMaterial({color:0xe5dfd2,roughness:.55});
   const ember=new THREE.MeshBasicMaterial({color:0xf47c68});
   const owned:THREE.Texture[]=[];
@@ -281,7 +281,7 @@ export function createCockpitRig(textures:TextureBank):CockpitRig {
     cord(column,graphite,stalk,.008);
     sculpt(column,trim,[stalk[2],v(side*.210,.047,.083),v(side*.22,.048,.082)],t=>.008+.006*Math.sin(pi*t),.87);
   }
-  const wheelGrip=new THREE.MeshStandardMaterial({color:0x191c20,roughness:.64,normalMap:textures.leatherNormal,normalScale:new THREE.Vector2(.22,.22)});
+  const wheelGrip=new THREE.MeshStandardMaterial({color:0x2f231e,roughness:.52,metalness:.06,normalMap:textures.leatherNormal,normalScale:new THREE.Vector2(.26,.26)});
   mesh(wheelPivot,new THREE.TorusGeometry(radius,.0195,20,88),wheelGrip);
   for(const sign of [-1,1]){
     sculpt(wheelPivot,wheelGrip,[v(sign*.176,.044,0),v(sign*.160,.078,0),v(sign*.134,.118,.002)],
@@ -315,7 +315,11 @@ export function createCockpitRig(textures:TextureBank):CockpitRig {
   const arms: {wrist:THREE.Object3D;side:number;geo:THREE.BufferGeometry;curve:THREE.CatmullRomCurve3}[]=[];
   for(const side of [-1,1]){
     const hand=new THREE.Group();
-    hand.position.set(side*.174,.033,-.004);hand.rotation.z=side*.18;wheelPivot.add(hand);
+    // Natural asymmetric driving grip: right hand (side=-1) higher at ~2 o'clock, left hand (side=+1) relaxed at ~8:30!
+    const elev = side < 0 ? 0.50 : -0.14;
+    hand.position.set(side*Math.cos(elev)*radius*.96, Math.sin(elev)*radius*.96, -.004);
+    hand.rotation.z = side * elev;
+    wheelPivot.add(hand);
     const local=(x:number,y:number,z:number)=>v(side*x,y,z);
     oval(hand,flex,local(.012,-.007,-.010),.031,.051,.023);
     const palm=oval(hand,glove,local(.011,-.009,-.025),.031,.051,.016);palm.rotation.z=-side*.12;
@@ -379,6 +383,75 @@ export function createCockpitRig(textures:TextureBank):CockpitRig {
     cord(pivot,graphite,[blade[0].clone().lerp(blade[1],.44),arm[3],blade[2].clone().lerp(blade[3],.5)],.0036);
     pivot.rotation.z=1.49-index*.038;batchStatic(pivot);wipers.push(pivot);
   }
+  // Dynamic GLSL Windshield Raindrops + Real-Time Wiper Clearing Arcs (strictly ascending GLSL smoothstep edges!)
+  const rainGlassMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    uniforms: {
+      uTime: { value: 0 },
+      uRain: { value: 0.6 },
+      uWiperSweep: { value: 0.0 },
+      uWiperActive: { value: 1.0 },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      varying vec2 vUv;
+      uniform float uTime, uRain, uWiperSweep, uWiperActive;
+      float hash21(vec2 p) {
+        p = fract(p * vec2(123.34, 456.21));
+        p += dot(p, p + 45.32);
+        return fract(p.x * p.y);
+      }
+      float dropLayer(vec2 uv, float t, float scale) {
+        vec2 g = uv * vec2(scale, scale * 0.42);
+        vec2 id = floor(g);
+        float n = hash21(id);
+        vec2 st = fract(g) - 0.5;
+        float yOff = fract(t * (0.28 + n * 0.34) + n) - 0.5;
+        float xWobble = sin(uv.y * 28.0 + n * 12.0) * 0.08;
+        vec2 d = st - vec2(xWobble, -yOff * 0.85);
+        float bead = 1.0 - smoothstep(0.03, 0.14, length(d * vec2(1.0, 1.8)));
+        float trailY = st.y + yOff * 0.85;
+        float trail = (1.0 - smoothstep(0.008, 0.055, abs(d.x))) * smoothstep(0.0, 0.32, trailY) * (1.0 - smoothstep(0.0, 0.45, trailY)) * 0.32;
+        return max(bead, trail) * step(0.42, n);
+      }
+      void main() {
+        if (uRain < 0.05) discard;
+        // Wiper arc clears droplets over the driver & passenger fan zones ONLY while wipers are active
+        vec2 pA = vUv - vec2(0.32, 0.04);
+        vec2 pB = vUv - vec2(0.72, 0.04);
+        float rA = length(pA);
+        float rB = length(pB);
+        float inArc = max(
+          (1.0 - smoothstep(0.62, 0.66, rA)) * smoothstep(0.08, 0.14, rA),
+          (1.0 - smoothstep(0.60, 0.64, rB)) * smoothstep(0.08, 0.14, rB)
+        );
+        float wipedDrop = 0.22 + 0.35 * abs(sin(uWiperSweep * 0.5));
+        float cleanFactor = mix(1.0, mix(1.0, wipedDrop, clamp(uWiperActive, 0.0, 1.0)), inArc);
+        float d1 = dropLayer(vUv, uTime, 26.0);
+        float d2 = dropLayer(vUv + 0.37, uTime * 0.75, 42.0) * 0.7;
+        float drops = clamp((d1 + d2) * cleanFactor * uRain, 0.0, 1.0);
+        float edgeMist = smoothstep(0.28, 0.52, abs(vUv.x - 0.5)) * 0.045 * uRain;
+        float alpha = drops * 0.36 + edgeMist;
+        if (alpha < 0.01) discard;
+        vec3 tint = mix(vec3(0.76, 0.84, 0.90), vec3(1.0, 0.96, 0.90), drops);
+        gl_FragColor = vec4(tint, alpha);
+      }
+    `,
+  });
+  const windshieldGlass = new THREE.Mesh(new THREE.PlaneGeometry(1.56, 0.76), rainGlassMat);
+  windshieldGlass.position.set(0, 1.15, 0.45);
+  windshieldGlass.rotation.x = -0.84;
+  windshieldGlass.renderOrder = 3;
+  root.add(windshieldGlass);
+
   const mirrorScreenMat=new THREE.MeshBasicMaterial({color:0x87949a}),sideMirrorMat=new THREE.MeshBasicMaterial({color:0x8a979c});
   const mirror=new THREE.Group();mirror.position.set(-.135,1.326,.260);mirror.rotation.set(.025,-.075,-.028);fixed.add(mirror);
   cord(mirror,trim,[v(0,.019,.019),v(0,.078,.069),v(0,.097,.095)],.013);
@@ -401,11 +474,11 @@ export function createCockpitRig(textures:TextureBank):CockpitRig {
     root.position.y=nose.deck-.836;
     root.scale.x=d.beam/FLEET_CATALOG[0].design.beam;
     finish.color.set(entry.outfits[0].paint);
-    cameraAnchor.copy(v(driver,1.105,-.605)).multiply(root.scale).add(root.position);
-    cameraLookOffset.copy(v(driver-.028,.87,2.65)).multiply(root.scale).add(root.position);
+    cameraAnchor.copy(v(driver-.018,1.088,-.575)).multiply(root.scale).add(root.position);
+    cameraLookOffset.copy(v(driver-.055,.91,2.75)).multiply(root.scale).add(root.position);
   }
   setVehicleLabel('KITE 04');
-  const temp=v(0,0,0),ref=v(1,0,0);let phase=0,lastPaint=-1;
+  const temp=v(0,0,0),ref=v(1,0,0);let phase=0,wiperCleanBlend=1,lastPaint=-1;
   function sleeveRadius(t:number) {
     // Cloth bunches at the elbow and compresses into the wrist cuff.
     return mix(.078,.034,t)+.006*Math.sin(pi*t)+.004*Math.sin(20*pi*t)*Math.sin(pi*t)**2+
@@ -422,15 +495,38 @@ export function createCockpitRig(textures:TextureBank):CockpitRig {
       knots[3].copy(knots[2]).lerp(temp,.63);knots[3].x+=arm.side*.011;
       shapeSweep(arm.geo,arm.curve,28,18,sleeveRadius,.89,ref);
     }
-    if(p.wipersActive && p.rainIntensity>.1)phase=(phase+p.dt*(2.4+p.rainIntensity*1.4))%(2*pi);
-    const target=p.wipersActive && p.rainIntensity>.1?1.36-1.52*(.5-.5*Math.cos(phase)):1.36;
+    const activeWipe = p.wipersActive && p.rainIntensity > .1;
+    if(activeWipe)phase=(phase+p.dt*(2.4+p.rainIntensity*1.4))%(2*pi);
+    const target=activeWipe?1.36-1.52*(.5-.5*Math.cos(phase)):1.36;
     for(let i=0;i<wipers.length;i++)wipers[i].rotation.z=mix(wipers[i].rotation.z,target-.038*i,1-Math.exp(-18*p.dt));
-    if(target===1.36 && !p.wipersActive)phase=0;
+    if(!p.wipersActive)phase=0;
+    wiperCleanBlend = mix(wiperCleanBlend, activeWipe ? 1 : 0, 1 - Math.exp(-(activeWipe ? 4.5 : 0.85) * p.dt));
+    rainGlassMat.uniforms.uTime.value = p.time;
+    rainGlassMat.uniforms.uRain.value = p.rainIntensity;
+    rainGlassMat.uniforms.uWiperSweep.value = phase;
+    rainGlassMat.uniforms.uWiperActive.value = wiperCleanBlend;
     if(p.time-lastPaint>=.045 || p.time<lastPaint){cluster.draw(p);lastPaint=p.time;}
   };
   update({dt:0,time:0,steerAngle:0,speedKmh:0,rpmNorm:.12,gear:'N',boostNorm:0,headlightsOn:true,wipersActive:false,rainIntensity:0});
   return {root,cameraAnchor,cameraLookOffset,mirrorScreenMat,sideMirrorMat,setVehicleLabel,
-    setCrewStyle:crew=>{glove.color.set(crew.gloveColor).lerp(new THREE.Color(0xcfd5db),0.55);jacket.color.set(crew.jacketColor).multiplyScalar(0.24);},update,
+    setCrewStyle:crew=>{
+      if (crew.id === 'reed') {
+        glove.color.setHex(0xd8dee4); glove.metalness = 0.92; glove.roughness = 0.18;
+        jacket.color.setHex(0x1e2124); jacket.metalness = 0.08; jacket.roughness = 0.84;
+      } else if (crew.id === 'iven') {
+        glove.color.setHex(0xb4bcc4); glove.metalness = 0.80; glove.roughness = 0.26;
+        jacket.color.setHex(0x284160); jacket.metalness = 0.12; jacket.roughness = 0.68;
+      } else if (crew.id === 'vela') {
+        glove.color.setHex(0x22262b); glove.metalness = 0.10; glove.roughness = 0.72;
+        jacket.color.setHex(0x889098); jacket.metalness = 0.62; jacket.roughness = 0.30;
+      } else if (crew.id === 'serein') {
+        glove.color.setHex(0x222529); glove.metalness = 0.08; glove.roughness = 0.74;
+        jacket.color.setHex(0x9a6d2e); jacket.metalness = 0.06; jacket.roughness = 0.76;
+      } else {
+        glove.color.setHex(0x202429); glove.metalness = 0.08; glove.roughness = 0.74;
+        jacket.color.setHex(0x293746); jacket.metalness = 0.10; jacket.roughness = 0.72;
+      }
+    },update,
     dispose:()=>{
       const mats=new Set<Mat>();
       root.traverse(o=>{if(o instanceof THREE.Mesh || o instanceof THREE.LineSegments){

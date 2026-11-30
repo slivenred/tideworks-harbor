@@ -34,101 +34,101 @@ export const WEATHER_PRESETS: Record<WeatherId, WeatherPreset> = {
     id: 'quayside',
     label: 'Quayside',
     sublabel: 'Overcast · Wet Deck',
-    zenith: 0x414852,
-    midSky: 0x858c92,
-    horizon: 0xbec2c3,
-    cloudTint: 0x495159,
-    sunColor: 0xffedd4,
-    sunDir: [-0.55, 0.24, -0.79],
-    sunIntensity: 1.70,
-    hemiSky: 0xbac2c6,
-    hemiGround: 0x353637,
-    hemiIntensity: 1.14,
-    fogColor: 0x93999c,
-    fogDensity: 0.0029,
-    waterBody: 0x18252b,
-    waterSky: 0x92999d,
+    zenith: 0x4e565e,
+    midSky: 0x8e969b,
+    horizon: 0xc6cbc9,
+    cloudTint: 0x525a62,
+    sunColor: 0xffeed6,
+    sunDir: [0.34, 0.30, 0.89],
+    sunIntensity: 1.55,
+    hemiSky: 0xc2cacf,
+    hemiGround: 0x3b3e41,
+    hemiIntensity: 1.16,
+    fogColor: 0xa2a9ad,
+    fogDensity: 0.0026,
+    waterBody: 0x1b2a31,
+    waterSky: 0x9fa7ab,
     wind: 0.72,
-    rain: 0.65,
-    exposure: 1.04,
-    lampStrength: 0.88,
-    windowGlow: 0.92,
+    rain: 0.62,
+    exposure: 1.02,
+    lampStrength: 0.92,
+    windowGlow: 0.95,
     headlightStrength: 0.45,
   },
   dusk: {
     id: 'dusk',
     label: 'Harbor Dusk',
     sublabel: 'Amber Break · Drizzle',
-    zenith: 0x34313f,
-    midSky: 0x776974,
-    horizon: 0xb49b98,
-    cloudTint: 0x483e49,
-    sunColor: 0xffbc89,
-    sunDir: [-0.72, 0.14, -0.68],
-    sunIntensity: 1.43,
-    hemiSky: 0xa2949d,
-    hemiGround: 0x302629,
-    hemiIntensity: 0.92,
-    fogColor: 0x897670,
-    fogDensity: 0.0036,
-    waterBody: 0x1c1c26,
-    waterSky: 0x997e77,
+    zenith: 0x2d3242,
+    midSky: 0x6b6472,
+    horizon: 0xc29e8d,
+    cloudTint: 0x3e3b47,
+    sunColor: 0xffbe86,
+    sunDir: [-0.68, 0.15, 0.72],
+    sunIntensity: 1.52,
+    hemiSky: 0xa69ca4,
+    hemiGround: 0x2f2a2d,
+    hemiIntensity: 1.04,
+    fogColor: 0x7a6f70,
+    fogDensity: 0.0029,
+    waterBody: 0x1b1e28,
+    waterSky: 0x9c847c,
     wind: 0.65,
     rain: 0.55,
-    exposure: 1.04,
-    lampStrength: 1.18,
-    windowGlow: 1.32,
-    headlightStrength: 0.85,
+    exposure: 1.06,
+    lampStrength: 1.24,
+    windowGlow: 1.38,
+    headlightStrength: 0.88,
   },
   night: {
     id: 'night',
     label: 'Night Watch',
     sublabel: 'Sodium Fog · Rain',
-    zenith: 0x111423,
-    midSky: 0x292e41,
-    horizon: 0x3c4050,
-    cloudTint: 0x191c2a,
-    sunColor: 0x9ba9c9,
-    sunDir: [-0.4, 0.38, -0.83],
-    sunIntensity: 0.31,
-    hemiSky: 0x58627c,
-    hemiGround: 0x13131b,
-    hemiIntensity: 0.56,
-    fogColor: 0x1c1d28,
-    fogDensity: 0.0031,
-    waterBody: 0x0a0e18,
-    waterSky: 0x303447,
+    zenith: 0x182032,
+    midSky: 0x2f384d,
+    horizon: 0x4c5366,
+    cloudTint: 0x202738,
+    sunColor: 0xa8b8da,
+    sunDir: [-0.36, 0.36, 0.86],
+    sunIntensity: 0.52,
+    hemiSky: 0x73819d,
+    hemiGround: 0x21242f,
+    hemiIntensity: 0.88,
+    fogColor: 0x2a3140,
+    fogDensity: 0.0027,
+    waterBody: 0x0e1422,
+    waterSky: 0x3b4358,
     wind: 0.82,
-    rain: 0.88,
-    exposure: 0.96,
-    lampStrength: 1.58,
-    windowGlow: 1.64,
-    headlightStrength: 1.45,
+    rain: 0.84,
+    exposure: 1.06,
+    lampStrength: 1.65,
+    windowGlow: 1.72,
+    headlightStrength: 1.35,
   },
   squall: {
     id: 'squall',
     label: 'North Squall',
     sublabel: 'Heavy Rain · Gale',
-    zenith: 0x21303c,
-    midSky: 0x50606d,
-    horizon: 0x82919b,
-    cloudTint: 0x293642,
-    sunColor: 0xd5e1e6,
-    sunDir: [-0.5, 0.28, -0.82],
-    sunIntensity: 0.92,
-    hemiSky: 0x91a2ae,
-    hemiGround: 0x252c32,
-    hemiIntensity: 0.91,
-    fogColor: 0x556471,
-    fogDensity: 0.0052,
-    waterBody: 0x101c25,
-    waterSky: 0x607481,
+    zenith: 0x293946,
+    midSky: 0x5c6d7a,
+    horizon: 0x92a2ac,
+    cloudTint: 0x34424e,
+    sunColor: 0xdce7ec,
+    sunDir: [0.22, 0.26, 0.94],
+    sunIntensity: 1.08,
+    hemiSky: 0xa0b0bc,
+    hemiGround: 0x2b3339,
+    hemiIntensity: 1.02,
+    fogColor: 0x677784,
+    fogDensity: 0.0044,
+    waterBody: 0x14222c,
+    waterSky: 0x6f8390,
     wind: 1.45,
-    rain: 1.35,
-    exposure: 1.01,
-    lampStrength: 1.36,
-    windowGlow: 1.36,
-    headlightStrength: 1.1,
+    rain: 1.32,
+    exposure: 1.03,
+    lampStrength: 1.38,
+    windowGlow: 1.4,
+    headlightStrength: 1.12,
   },
 };
 
@@ -205,12 +205,18 @@ const SKY_FRAG = /* glsl */ `
     }
     sky = mix(sky,uGround,smoothstep(.0,.14,-d.y));
 
-    // Blend in true 2K photographic equirectangular maritime storm sky once loaded!
+    // Blend in true 2K photographic equirectangular maritime storm sky once loaded,
+    // preserving luminous coastal horizon mist and soft overcast sunbreak glow!
     if (uPanoMix > 0.01) {
       float lon = atan(d.z, d.x) / (6.2831853) + 0.5 + uTime * 0.00055 * uWind;
       float lat = asin(clamp(d.y, -1.0, 1.0)) / 3.14159265 + 0.5;
       vec3 photoSky = texture2D(uPano, vec2(fract(lon), clamp(lat, 0.002, 0.998))).rgb;
       sky = mix(sky, photoSky, uPanoMix);
+      float sunHalo = pow(sunward, 18.0) * uSunGlow * smoothstep(-0.02, 0.16, d.y);
+      float sunDisk = pow(sunward, 220.0) * uSunGlow * 0.26 * smoothstep(0.02, 0.10, d.y);
+      sky += uSunColor * (sunHalo * 0.20 + sunDisk);
+      float seaMist = exp(-18.0 * abs(d.y)) * 0.44;
+      sky = mix(sky, uHorizon + uSunColor * sunHalo * 0.10, seaMist);
     }
 
     #ifdef HARBOR_ENV_CAPTURE
@@ -292,7 +298,7 @@ export function createSkySystem(scene: THREE.Scene): SkySystem {
       }
       if (current.id === wid && lastRenderer && lastScene) {
         uniforms.uPano.value = tex;
-        uniforms.uPanoMix.value = 0.92;
+        uniforms.uPanoMix.value = wid === 'quayside' ? 0.68 : wid === 'night' ? 0.66 : 0.78;
         lastScene.environment = getOrBuildEnv(current, lastRenderer);
       }
     });
@@ -363,7 +369,7 @@ export function createSkySystem(scene: THREE.Scene): SkySystem {
     const loadedPano = panoTextures.get(id);
     if (loadedPano) {
       uniforms.uPano.value = loadedPano;
-      uniforms.uPanoMix.value = 0.92;
+      uniforms.uPanoMix.value = id === 'quayside' ? 0.68 : id === 'night' ? 0.66 : 0.78;
     } else {
       uniforms.uPanoMix.value = 0.0;
     }
@@ -373,7 +379,7 @@ export function createSkySystem(scene: THREE.Scene): SkySystem {
     uniforms.uCloudTint.value.setHex(preset.cloudTint);
     uniforms.uSunColor.value.setHex(preset.sunColor);
     uniforms.uSunDir.value.set(...preset.sunDir).normalize();
-    uniforms.uSunGlow.value = { quayside: 1.12, dusk: 1.03, night: .026, squall: .48 }[id];
+    uniforms.uSunGlow.value = { quayside: 0.72, dusk: 0.92, night: .026, squall: .42 }[id];
     uniforms.uGround.value.setHex(preset.hemiGround).multiplyScalar(.55);
     uniforms.uWind.value = preset.wind;
     uniforms.uRibbon.value = { quayside: 3.2, dusk: 3.6, night: 2.1, squall: 3.3 }[id];

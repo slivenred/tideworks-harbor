@@ -507,17 +507,18 @@ function buildHarborCrane(p: PortFrame, m: DockFinishes, paint: Finish) {
 }
 
 function buildBreakwater(group: THREE.Group, p: PortFrame, m: DockFinishes, textures: TextureBank) {
-  const basalt = metal(0x272e34, 0.72, 0.07);
+  const basalt = metal(0x5b656b, 0.50, 0.08);
   basalt.flatShading = true;
   basalt.normalMap = textures.concreteNormal;
-  basalt.normalScale.set(0.22, 0.22);
+  basalt.normalScale.set(0.32, 0.32);
+  basalt.envMapIntensity = 1.45;
   // A tide mark crosses each irregular block at the same world elevation.
   basalt.onBeforeCompile = shader => {
     shader.vertexShader = 'varying float vShoreY;\n' + shader.vertexShader.replace(
       '#include <project_vertex>', '#include <project_vertex>\nvShoreY = (modelMatrix * instanceMatrix * vec4(transformed, 1.)).y;');
     shader.fragmentShader = 'varying float vShoreY;\n' + shader.fragmentShader.replace(
       '#include <roughnessmap_fragment>',
-      '#include <roughnessmap_fragment>\nfloat dry = smoothstep(-2.15, -1.42, vShoreY); roughnessFactor *= mix(.23, 1., dry); diffuseColor.rgb *= mix(.53, 1., dry);');
+      '#include <roughnessmap_fragment>\nfloat dry = smoothstep(-2.15, -1.25, vShoreY); roughnessFactor *= mix(.22, 1., dry); diffuseColor.rgb *= mix(.64, 1.08, dry);');
   };
   const dummy = new THREE.Object3D(), tint = new THREE.Color();
   for (let variant = 0; variant < 4; variant++) {
@@ -526,7 +527,7 @@ function buildBreakwater(group: THREE.Group, p: PortFrame, m: DockFinishes, text
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
       const cut = 0.8 + seeded(Math.round(x * 73 + y * 31 + z * 57) + variant * 129) * 0.38;
-      pos.setXYZ(i, x * cut + y * 0.24, Math.min(0.74 + x * 0.19, y * cut), z * cut);
+      pos.setXYZ(i, x * cut + y * 0.24, Math.min(0.68 + x * 0.16, y * cut), z * cut);
     }
     g.computeVertexNormals();
     g.computeBoundingBox();
@@ -538,22 +539,22 @@ function buildBreakwater(group: THREE.Group, p: PortFrame, m: DockFinishes, text
       const east = i >= 30;
       const along = (east ? (i - 30) / 18 : i / 30) + (variant - 1.5) * 0.004;
       const x = east ? 53 + along * 67 : 6 + along * 48;
-      const z = east ? 69 - along * 76 : 72.2;
-      const crest = -0.3 + 1.15 * seeded(seed + 81);
-      const sy = 1.15 + seeded(seed + 98) * 1.35;
+      const z = east ? 69 - along * 76 : 72.6;
+      const crest = -0.58 + 0.85 * seeded(seed + 81);
+      const sy = 0.92 + seeded(seed + 98) * 0.95;
       dummy.position.set(x + seeded(seed + 3) * 2, crest - sy * g.boundingBox!.max.y,
         z + (seeded(seed + 17) - 0.24) * 3.3);
       dummy.rotation.set(0, seeded(seed + 33) * 6.28, 0);
-      dummy.scale.set(0.62 + seeded(seed + 10) * 1.05, sy, 0.65 + seeded(seed + 47) * 1.15);
+      dummy.scale.set(0.66 + seeded(seed + 10) * 1.08, sy, 0.68 + seeded(seed + 47) * 1.15);
       dummy.updateMatrix();
       stones.setMatrixAt(i, dummy.matrix);
-      stones.setColorAt(i, tint.setScalar(0.72 + seeded(seed + 62) * 0.54));
+      stones.setColorAt(i, tint.setScalar(0.82 + seeded(seed + 62) * 0.42));
     }
     stones.receiveShadow = true;
     group.add(stones);
   }
   // Four interlocking arms with a common buried knuckle, flanking the launch pier.
-  const castStone = metal(0x383e40, 0.47, 0.06);
+  const castStone = metal(0x525b60, 0.44, 0.07);
   for (let i = 0; i < 14; i++) {
     const block = p.at(-18 + i * 1.5, -1.17 + seeded(i) * 0.42, 64 + seeded(i + 28) * 2, i * 1.9);
     block.beam(castStone, [0, -0.25, 0], [0.12, 0.96, 0.12], 0.32, true);
@@ -641,20 +642,21 @@ function buildControlRoom(group: THREE.Group, m: DockFinishes, textures: Texture
   glass.alphaMap = new THREE.CanvasTexture(film);
   glass.opacity = 0.17;
   const pane = batch.shape(new THREE.PlaneGeometry());
-  const corners = [-5.1, -2.14, 1.93, 5.1];
+  const corners = [-5.1, -1.18, 2.05, 5.1];
   for (let i = 1; i < corners.length; i++) {
     const x = (corners[i] + corners[i - 1]) / 2;
     room.piece(pane, glass, x, 1.79, 2.69, corners[i] - corners[i - 1], 3.52, 1);
   }
   for (const x of corners) {
     room.box(m.iron, x, 1.8, 2.64, 0.095, 3.6, 0.19);
-    room.box(m.zinc, x - 0.042, 1.8, 2.54, 0.014, 3.53, 0.02);
+    room.box(m.zinc, x - 0.042, 1.8, 2.54, 0.016, 3.53, 0.02);
   }
   for (const y of [0.095, 3.48]) room.box(m.iron, 0, y, 2.64, 10.3, 0.13, 0.23);
-  const blind = metal(0xb8b0a1, 0.33, 0.66);
-  // The blind overlaps the central bay at its right edge, inside the selector camera's field.
-  for (let i = 0; i < 17; i++) room.box(blind, -3.07, 3.45 - i * 0.087, 2.48, 4.0, 0.014, 0.107, -0.36);
-  for (const x of [-4.89, -3.1, -1.25]) room.post(m.iron, x, 2.78, 2.48, 0.009, 1.5);
+  const blind = metal(0xd4cab8, 0.28, 0.56);
+  // Full-width Venetian blinds across the right window bay (matching MengTo's Control Room frame!)
+  room.box(m.iron, -3.14, 3.45, 2.48, 3.96, 0.075, 0.11);
+  for (let i = 0; i < 20; i++) room.box(blind, -3.14, 3.36 - i * 0.082, 2.48, 3.92, 0.013, 0.098, -0.34);
+  for (const x of [-4.72, -3.14, -1.56]) room.post(m.iron, x, 2.58, 2.48, 0.008, 1.72);
   // Feathered in-scattering in the narrow shafts between the half-tilted slats.
   const dust = document.createElement('canvas');
   dust.width = 64; dust.height = 96;
@@ -667,8 +669,8 @@ function buildControlRoom(group: THREE.Group, m: DockFinishes, textures: Texture
   }
   dc.putImageData(pixels, 0, 0);
   const shafts = new THREE.MeshBasicMaterial({
-    alphaMap: new THREE.CanvasTexture(dust), color: 0xffdfa9, transparent: true,
-    blending: THREE.AdditiveBlending, opacity: 0.038, depthWrite: false, side: THREE.DoubleSide,
+    alphaMap: new THREE.CanvasTexture(dust), color: 0xffebd0, transparent: true,
+    blending: THREE.AdditiveBlending, opacity: 0.068, depthWrite: false, side: THREE.DoubleSide,
   });
   const shaft = batch.shape(new THREE.PlaneGeometry());
   const shaftPos = shaft.attributes.position;
@@ -678,7 +680,7 @@ function buildControlRoom(group: THREE.Group, m: DockFinishes, textures: Texture
       bottom ? -1.73 : 0, bottom ? -4.5 : 0);
   }
   shaft.computeVertexNormals();
-  for (let i = 0; i < 3; i++) room.piece(shaft, shafts, -2.45, 2.25 + i * 0.17, 2.44, 1, 1, 1);
+  for (let i = 0; i < 3; i++) room.piece(shaft, shafts, -2.35, 2.25 + i * 0.17, 2.44, 1, 1, 1);
   const walk = room.at(0, -0.045, 2.97);
   timberPier(walk, m, 10.55, 1.54);
   for (const y of [0.55, 1.05]) walk.beam(m.zinc, [-5.18, y, 1.46], [5.18, y, 1.46], y > 1 ? 0.065 : 0.038, true);
@@ -687,7 +689,7 @@ function buildControlRoom(group: THREE.Group, m: DockFinishes, textures: Texture
   const housing = batch.shape(new RoundedBoxGeometry(1, 1, 1, 2, 0.075));
   const screen = instrumentFace();
   for (const sign of [-1, 1]) {
-    const desk = room.at(sign * 2.04, 0, -0.42, -sign * 0.19);
+    const desk = room.at(sign * 2.12, 0, -0.45, -sign * 0.18);
     desk.piece(housing, m.iron, 0, 0.38, 0.13, 1.17, 0.76, 0.84);
     desk.piece(housing, m.steel, 0, 0.78, 0, 1.46, 0.19, 1.14, -0.06);
     desk.piece(housing, m.iron, 0, 1.04, 0.20, 1.18, 0.48, 0.16, 0.14);
@@ -699,56 +701,98 @@ function buildControlRoom(group: THREE.Group, m: DockFinishes, textures: Texture
       desk.beam(m.iron, [x, 0.07, 0.65], [x, 0.04, 2.8], 0.032, true);
     }
   }
-  // Distinct dark charcoal circular turntable pad matching original Shift Register Control Room!
-  const padMat = metal(0x282c31, 0.22, 0.62);
-  room.post(m.iron, 0, 0.017, 0, 0.96, 0.034);
-  room.post(m.zinc, 0, 0.032, 0, 0.945, 0.007);
-  room.post(padMat, 0, 0.037, 0, 0.932, 0.009);
+  // True 64-segment matte dark-slate circular turntable disc (zero specular bloom glare, crisp boot contact shadow!)
+  const discBaseMat = metal(0x202429, 0.58, 0.35);
+  const discRimMat = metal(0x52595f, 0.42, 0.52);
+  const discTopMat = new THREE.MeshStandardMaterial({
+    color: 0x2c3035,
+    map: textures.concreteMap,
+    normalMap: textures.concreteNormal,
+    normalScale: new THREE.Vector2(0.20, 0.20),
+    roughness: 0.80,
+    metalness: 0.06,
+    envMapIntensity: 0.42,
+  });
+  const discBase = new THREE.Mesh(new THREE.CylinderGeometry(0.955, 0.985, 0.030, 64), discBaseMat);
+  discBase.position.set(0, 0.015, 0);
+  discBase.receiveShadow = true;
+  const discRim = new THREE.Mesh(new THREE.TorusGeometry(0.945, 0.009, 14, 64), discRimMat);
+  discRim.rotation.x = Math.PI / 2;
+  discRim.position.set(0, 0.032, 0);
+  const discTop = new THREE.Mesh(new THREE.CylinderGeometry(0.938, 0.938, 0.010, 64), discTopMat);
+  discTop.position.set(0, 0.034, 0);
+  discTop.receiveShadow = true;
+  group.add(discBase, discRim, discTop);
 
-  // Softly feathered warm golden-cream Venetian-blind floor sunlight bars cast across the right slatted floor!
+  // Softly feathered warm golden-cream Venetian-blind floor sunlight bars & sunlit outdoor deck reflection!
   const goboCv = document.createElement('canvas');
   goboCv.width = 512; goboCv.height = 512;
   const gx = goboCv.getContext('2d')!;
   gx.clearRect(0, 0, 512, 512);
-  gx.filter = 'blur(8px)';
-  for (let i = 0; i < 9; i++) {
-    const y0 = 52 + i * 46;
-    const grad = gx.createLinearGradient(0, y0, 512, y0 + 24);
-    grad.addColorStop(0, 'rgba(255, 224, 174, 0.0)');
-    grad.addColorStop(0.28, 'rgba(255, 232, 190, 0.72)');
-    grad.addColorStop(0.72, 'rgba(255, 226, 178, 0.56)');
-    grad.addColorStop(1, 'rgba(255, 220, 168, 0.0)');
+  gx.filter = 'blur(7px)';
+  for (let i = 0; i < 11; i++) {
+    const y0 = 32 + i * 42;
+    const grad = gx.createLinearGradient(0, y0, 512, y0 + 22);
+    grad.addColorStop(0, 'rgba(255, 236, 198, 0.0)');
+    grad.addColorStop(0.24, 'rgba(255, 240, 206, 0.72)');
+    grad.addColorStop(0.76, 'rgba(255, 234, 194, 0.54)');
+    grad.addColorStop(1, 'rgba(255, 224, 178, 0.0)');
     gx.fillStyle = grad;
-    gx.fillRect(24, y0, 464, 18);
+    gx.fillRect(18, y0, 476, 18);
   }
   const goboTex = new THREE.CanvasTexture(goboCv);
   goboTex.colorSpace = THREE.SRGBColorSpace;
   const goboMat = new THREE.MeshBasicMaterial({
     map: goboTex,
     transparent: true,
-    opacity: 0.14,
+    opacity: 0.16,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
   });
-  const goboPlane = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 3.4), goboMat);
+  const goboPlane = new THREE.Mesh(new THREE.PlaneGeometry(4.5, 3.6), goboMat);
   goboPlane.rotation.x = -Math.PI / 2;
-  goboPlane.rotation.z = -0.22;
-  goboPlane.position.set(-1.95, 0.036, 0.85);
+  goboPlane.rotation.z = -0.18;
+  goboPlane.position.set(-1.95, 0.036, 1.05);
   group.add(goboPlane);
+
+  // Subtle misty sunbreak glint across the outdoor balcony timber pier right outside the glass
+  const deckGlintCv = document.createElement('canvas');
+  deckGlintCv.width = 256; deckGlintCv.height = 256;
+  const dgx = deckGlintCv.getContext('2d')!;
+  const dGrad = dgx.createRadialGradient(128, 128, 8, 128, 128, 122);
+  dGrad.addColorStop(0, 'rgba(255, 242, 214, 0.78)');
+  dGrad.addColorStop(0.45, 'rgba(255, 230, 186, 0.32)');
+  dGrad.addColorStop(1, 'rgba(255, 220, 172, 0.0)');
+  dgx.fillStyle = dGrad;
+  dgx.fillRect(0, 0, 256, 256);
+  const deckGlint = new THREE.Mesh(
+    new THREE.PlaneGeometry(4.6, 1.8),
+    new THREE.MeshBasicMaterial({
+      map: new THREE.CanvasTexture(deckGlintCv),
+      transparent: true,
+      opacity: 0.24,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    }),
+  );
+  deckGlint.rotation.x = -Math.PI / 2;
+  deckGlint.position.set(-1.95, 0.015, 3.65);
+  group.add(deckGlint);
   batch.finish();
 
   const turntablePivot = new THREE.Group();
   turntablePivot.position.y = 0.041;
   group.add(turntablePivot);
   const target = new THREE.Object3D();
-  target.position.set(0, 0.9, 0);
-  const key = new THREE.SpotLight(0xffead4, 12.5, 10, 0.68, 0.82, 1.6);
-  key.position.set(1.55, 2.72, -2.42);
+  target.position.set(0, 0.96, 0);
+  // Balanced editorial studio 3-point rig (rich metallic sheen on Vela/Reed with zero blown-out highlights!)
+  const key = new THREE.SpotLight(0xfff0d8, 10.5, 11, 0.72, 0.88, 1.55);
+  key.position.set(1.55, 2.75, -2.55);
   key.target = target;
-  const fill = new THREE.PointLight(0xa6c4da, 3.2, 8, 1.6);
-  fill.position.set(-2.21, 1.95, -1.8);
-  const rim = new THREE.DirectionalLight(0xffd699, 2.8);
-  rim.position.set(-2.65, 2.65, 4.95);
+  const fill = new THREE.PointLight(0xb8d0e2, 2.6, 9.5, 1.6);
+  fill.position.set(-2.3, 2.05, -2.0);
+  const rim = new THREE.DirectionalLight(0xffe2b2, 1.65);
+  rim.position.set(-2.15, 2.85, 4.85);
   rim.target = target;
   rim.castShadow = true;
   Object.assign(rim.shadow.camera, { left: -4.5, right: 4.5, bottom: -3, top: 3, near: 0.3, far: 13 });
@@ -756,11 +800,12 @@ function buildControlRoom(group: THREE.Group, m: DockFinishes, textures: Texture
   rim.shadow.mapSize.set(1024, 1024);
   rim.shadow.normalBias = 0.012;
   rim.shadow.bias = -0.00025;
-  // The wet deck recognizes the player's brake light by its headlight siblings.
+  const floorBounce = new THREE.PointLight(0xcbc5b8, 0.48, 4.8, 1.8);
+  floorBounce.position.set(0.15, 0.65, -1.75);
   const bounce = new THREE.Group();
-  bounce.add(fill);
+  bounce.add(fill, floorBounce);
   group.add(target, key, bounce, rim);
-  return { turntablePivot, lights: [key, fill, rim], shafts };
+  return { turntablePivot, lights: [key, fill, floorBounce, rim], shafts };
 }
 
 // A sewn canvas panel sags between the ridge and the hem. Adjacent tents
@@ -920,13 +965,14 @@ export function createHarborWorld(
 
   // Concrete Quay Apron Islands (under outer warehouses, container yard & south lock motor pool)
   const quayDeckMat = new THREE.MeshStandardMaterial({
+    color: 0x6e767b,
     map: textures.concreteMap,
     normalMap: textures.concreteNormal,
-    normalScale: new THREE.Vector2(0.75, 0.75),
+    normalScale: new THREE.Vector2(0.72, 0.72),
     roughnessMap: textures.concreteRoughness,
-    roughness: 1.0,
-    metalness: 0.12,
-    envMapIntensity: 1.4,
+    roughness: 0.90,
+    metalness: 0.08,
+    envMapIntensity: 1.12,
   });
 
   const addQuaySlab = (x: number, z: number, w: number, d: number, yTop = -0.04) => {
@@ -1191,6 +1237,27 @@ export function createHarborWorld(
   const cone = batch.shape(new THREE.ConeGeometry(1, 1, 24, 1, true));
   const pole = batch.shape(new THREE.CylinderGeometry(0.076, 0.14, 6.55, 10));
   const head = batch.shape(new RoundedBoxGeometry(0.49, 0.20, 0.85, 2, 0.085));
+  // Soft radial atmospheric sodium-amber lamp halo sprite (cinematic wet coastal streetlamp bloom!)
+  const haloCv = document.createElement('canvas');
+  haloCv.width = 128; haloCv.height = 128;
+  const hx = haloCv.getContext('2d')!;
+  const hGrad = hx.createRadialGradient(64, 64, 3, 64, 64, 62);
+  hGrad.addColorStop(0, 'rgba(255, 242, 212, 0.95)');
+  hGrad.addColorStop(0.24, 'rgba(255, 200, 130, 0.45)');
+  hGrad.addColorStop(0.58, 'rgba(255, 168, 88, 0.12)');
+  hGrad.addColorStop(1, 'rgba(255, 150, 70, 0.0)');
+  hx.fillStyle = hGrad;
+  hx.fillRect(0, 0, 128, 128);
+  const lampHaloTex = new THREE.CanvasTexture(haloCv);
+  lampHaloTex.colorSpace = THREE.SRGBColorSpace;
+  const lampHaloMat = new THREE.SpriteMaterial({
+    map: lampHaloTex,
+    color: 0xffd296,
+    transparent: true,
+    opacity: 0.42,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
   for (let i = 0; i < 34; i++) {
     const s = road.sampleAtT(i / 34), side = i % 2 === 0 ? 1 : -1;
     const base = s.point.clone().addScaledVector(s.right, side * (road.roadWidth / 2 + 1.05));
@@ -1204,9 +1271,23 @@ export function createHarborWorld(
     lamp.piece(head, bulbMat, 0, 7.096, 2.29, 0.79, 0.46, 0.83);
     lamp.piece(head, poolMat, 0, 7.075, 2.29, 0.88, 0.49, 0.87);
     lamp.piece(cone, mist, 0, 4.8, 2.29, 1.32, 4.5, 1.32);
-    streetLamps.push({ position: lamp.world(0, 7.06, 2.29), bulbMat, poolMat });
+    const lampPos = lamp.world(0, 7.06, 2.29);
+    streetLamps.push({ position: lampPos, bulbMat, poolMat });
+    const halo = new THREE.Sprite(lampHaloMat);
+    halo.position.copy(lampPos);
+    halo.scale.set(3.4, 3.4, 1);
+    group.add(halo);
   }
   batch.finish();
+
+  // Gentle diffused sky-fill solely for Stage 2 Motor Pool (no point-light specular blobs on wheels or glass!)
+  const garageKey = new THREE.DirectionalLight(0xe4edf4, 0.52);
+  garageKey.position.set(motorPoolOrigin.x - 10, 14, motorPoolOrigin.z - 12);
+  const garageTarget = new THREE.Object3D();
+  garageTarget.position.set(motorPoolOrigin.x, 0.65, motorPoolOrigin.z);
+  garageKey.target = garageTarget;
+  const garageLights: THREE.Light[] = [garageKey];
+  group.add(garageTarget, garageKey);
 
   // Reuse the four local lights for the nearest active fixtures, including bay interiors.
   const emitters = [
@@ -1408,16 +1489,35 @@ export function createHarborWorld(
           group.add(inst);
         }
       }
-      // Fractured coastal basalt rocks along Motor Pool & Control Room breakwater edge
+      // Fractured wet coastal granite-slate rocks hugging the Motor Pool breakwater waterline (never pitch-black!)
       if (srcRockA && srcRockB) {
+        const coastalSlateMat = new THREE.MeshStandardMaterial({
+          color: 0x6b757c,
+          map: textures.concreteMap,
+          normalMap: textures.concreteNormal,
+          normalScale: new THREE.Vector2(0.48, 0.48),
+          roughness: 0.46,
+          metalness: 0.08,
+          envMapIntensity: 1.5,
+        });
         for (let i = 0; i < 16; i++) {
           const u = i / 15;
           const rx = THREE.MathUtils.lerp(-22, 58, u);
-          const rz = 73.5 + Math.sin(u * Math.PI * 3.1) * 3.2;
+          const rz = 74.2 + Math.sin(u * Math.PI * 3.1) * 2.8;
           const inst = (i % 2 === 0 ? srcRockA : srcRockB).clone(true);
-          inst.position.set(rx, -0.55 + seeded(i * 5.3) * 0.45, rz);
+          inst.traverse((c) => {
+            if (c instanceof THREE.Mesh) {
+              c.material = coastalSlateMat;
+              c.receiveShadow = true;
+            }
+          });
+          inst.position.set(rx, -0.92 + seeded(i * 5.3) * 0.36, rz);
           inst.rotation.set(0, seeded(i * 9.1) * Math.PI * 2, 0);
-          inst.scale.setScalar(1.35 + seeded(i * 3.7) * 1.1);
+          inst.scale.set(
+            1.15 + seeded(i * 3.7) * 0.85,
+            0.78 + seeded(i * 4.1) * 0.52,
+            1.1 + seeded(i * 2.9) * 0.85,
+          );
           group.add(inst);
         }
       }
@@ -1440,8 +1540,9 @@ export function createHarborWorld(
 
     bulbMat.emissiveIntensity = 1.6 + preset.lampStrength * 2.2;
     poolMat.opacity = 0.08 + preset.lampStrength * 0.04;
-    shafts.opacity = 0.012 + 0.018 * preset.sunIntensity;
-    mist.opacity = 0.015 + preset.rain * 0.028 + preset.lampStrength * 0.009;
+    lampHaloMat.opacity = THREE.MathUtils.clamp(0.26 + preset.lampStrength * 0.24 + preset.rain * 0.08, 0.22, 0.68);
+    shafts.opacity = 0.032 + 0.028 * preset.sunIntensity;
+    mist.opacity = 0.018 + preset.rain * 0.028 + preset.lampStrength * 0.011;
   }
 
   function setWaypointPosition(pos: THREE.Vector3): void {
@@ -1450,7 +1551,9 @@ export function createHarborWorld(
 
   function setStageMode(mode: 'crew' | 'garage' | 'drive'): void {
     const isCrew = mode === 'crew';
+    const isGarage = mode === 'garage';
     for (const l of controlRoomLights) l.visible = isCrew;
+    for (const l of garageLights) l.visible = isGarage;
     shafts.visible = isCrew;
     waypointMarker.visible = mode === 'drive';
     rainLines.visible = mode !== 'crew';
@@ -1593,6 +1696,9 @@ export function createHarborWorld(
       instances.forEach(mesh => mesh.dispose());
       localMaps.forEach(map => map.dispose());
       for (const light of controlRoomLights) light.dispose();
+      for (const light of garageLights) light.dispose();
+      lampHaloTex.dispose();
+      lampHaloMat.dispose();
       rainGeo.dispose();
       rainMat.dispose();
       dynamicLampLights.forEach((l) => scene.remove(l));

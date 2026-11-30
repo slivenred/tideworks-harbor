@@ -32,9 +32,11 @@ export interface HudController {
   setStage: (stage: StageMode) => void;
   syncCrewState: (crewId: CrewMember['id'], vehicleName: string) => void;
   syncGarageState: (vehicleId: FleetCatalogEntry['id'], outfitIdx: number, weather: WeatherId) => void;
+  setVehicleThumbnail: (vehicleId: FleetCatalogEntry['id'], dataUrl: string) => void;
   syncTopBar: (opts: { audioOn: boolean; stationName: string; cameraMode: CameraMode; weather: WeatherId }) => void;
   setDispatchMessage: (sender: string, text: string) => void;
   showRadioTransmission: (crew: CrewMember, text: string) => void;
+  hideRadioTransmission: () => void;
   setMenuOpen: (open: boolean) => void;
   updateGameplayTelemetry: (params: {
     drive: DrivingState;
@@ -120,12 +122,8 @@ export function createHud(container: HTMLElement, callbacks: HudCallbacks): HudC
           <span>BEGIN SHIFT</span>
           <span>↗</span>
         </button>
-        <div class="panel-footer-row">
+        <div class="panel-footer-row" style="justify-content:center;">
           <span id="crew-motor-hint">Motor pool · Kite 04</span>
-          <label class="link-btn" style="cursor:pointer;" title="Drop a rigged Tripo 3D .GLB per image-to-3d-character skill">
-            + Tripo .GLB
-            <input type="file" id="glb-file-input" accept=".glb,.gltf" style="display:none;" />
-          </label>
         </div>
         <div class="rotate-row">
           <button class="rotate-btn" id="btn-rot-left">←</button>
@@ -240,10 +238,15 @@ export function createHud(container: HTMLElement, callbacks: HudCallbacks): HudC
         </div>
         <div class="panel-title">SOUTH LOCK</div>
         <button class="menu-btn" id="menu-resume"><span>Resume Shift</span><span>Esc</span></button>
+        <button class="menu-btn" id="menu-camera"><span>Cycle Camera (Chase / Cockpit / Hood)</span><span>C</span></button>
         <button class="menu-btn" id="menu-garage"><span>Motor Pool (Switch Vehicle)</span><span>↗</span></button>
         <button class="menu-btn" id="menu-crew"><span>Shift Register (Switch Crew)</span><span>↗</span></button>
         <button class="menu-btn" id="menu-weather"><span>Cycle Weather / Watch</span><span>T</span></button>
         <button class="menu-btn" id="menu-reset"><span>Reset Car to Road</span><span>⌫</span></button>
+        <label class="menu-btn" style="cursor:pointer;">
+          <span>Load Custom Crew .GLB</span><span>↑</span>
+          <input type="file" id="glb-file-input" accept=".glb,.gltf" style="display:none;" />
+        </label>
         <div class="key-grid">
           <div><b>W A S D</b> Drive</div>
           <div><b>C</b> Chase / Cockpit / Hood</div>
@@ -335,19 +338,23 @@ export function createHud(container: HTMLElement, callbacks: HudCallbacks): HudC
     crewList.appendChild(btn);
   });
 
-  // Populate Fleet Vehicle Buttons
+  // Populate Fleet Vehicle Buttons (upgraded to real 3D rendered vehicle thumbnails!)
+  const vehicleThumbImgs = new Map<string, HTMLImageElement>();
   FLEET_CATALOG.forEach((entry) => {
     const btn = document.createElement('button');
     btn.className = 'roster-item';
     btn.dataset.vehicleId = entry.id;
     btn.innerHTML = `
-      <div class="vehicle-swatch" style="background:${entry.outfits[0].paint}">${entry.design.plate.split(' ')[0]}</div>
+      <div class="vehicle-thumb-wrap" style="background:linear-gradient(180deg, rgba(168,180,190,0.22), rgba(18,22,27,0.72));">
+        <img class="vehicle-thumb" alt="${entry.name}" />
+      </div>
       <div class="roster-meta">
         <div class="roster-name">${entry.name}</div>
         <div class="roster-role">${entry.role}</div>
       </div>
       <span class="roster-dot"></span>
     `;
+    vehicleThumbImgs.set(entry.id, btn.querySelector('img') as HTMLImageElement);
     btn.addEventListener('click', () => callbacks.onSelectVehicle(entry.id));
     garageList.appendChild(btn);
   });
@@ -387,6 +394,10 @@ export function createHud(container: HTMLElement, callbacks: HudCallbacks): HudC
   });
 
   container.querySelector('#menu-resume')!.addEventListener('click', callbacks.onToggleMenu);
+  container.querySelector('#menu-camera')!.addEventListener('click', () => {
+    callbacks.onCycleCamera();
+    callbacks.onToggleMenu();
+  });
   container.querySelector('#menu-garage')!.addEventListener('click', callbacks.onReturnGarage);
   container.querySelector('#menu-crew')!.addEventListener('click', callbacks.onReturnCrew);
   container.querySelector('#menu-weather')!.addEventListener('click', callbacks.onCycleWeather);
@@ -404,11 +415,17 @@ export function createHud(container: HTMLElement, callbacks: HudCallbacks): HudC
 
     const driving = stage === 'drive';
     radioBtn.classList.toggle('hidden', !driving);
-    camBtn.classList.toggle('hidden', !driving);
-    weatherBtn.classList.toggle('hidden', !driving);
+    // Keep top-right bar minimal (Audio on + Menu) matching MengTo's cinematic HUD; [C] & [T] remain instant hotkeys + Menu actions
+    camBtn.classList.add('hidden');
+    weatherBtn.classList.add('hidden');
     menuBtn.classList.toggle('hidden', !driving);
 
     brandEl.innerHTML = stage === 'crew' ? CLEAN_LOGO_HTML : CYBER_LOGO_SVG;
+  }
+
+  function setVehicleThumbnail(vehicleId: FleetCatalogEntry['id'], dataUrl: string): void {
+    const img = vehicleThumbImgs.get(vehicleId);
+    if (img) img.src = dataUrl;
   }
 
   function syncCrewState(crewId: CrewMember['id'], vehicleName: string): void {
@@ -480,7 +497,12 @@ export function createHud(container: HTMLElement, callbacks: HudCallbacks): HudC
     if (radioToastTimer !== null) window.clearTimeout(radioToastTimer);
     radioToastTimer = window.setTimeout(() => {
       radioToast.classList.add('hidden');
-    }, 6500);
+    }, 3800);
+  }
+
+  function hideRadioTransmission(): void {
+    if (radioToastTimer !== null) window.clearTimeout(radioToastTimer);
+    radioToast.classList.add('hidden');
   }
 
   function setMenuOpen(open: boolean): void {
@@ -704,9 +726,11 @@ export function createHud(container: HTMLElement, callbacks: HudCallbacks): HudC
     setStage,
     syncCrewState,
     syncGarageState,
+    setVehicleThumbnail,
     syncTopBar,
     setDispatchMessage,
     showRadioTransmission,
+    hideRadioTransmission,
     setMenuOpen,
     updateGameplayTelemetry,
   };

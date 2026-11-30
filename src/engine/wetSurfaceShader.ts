@@ -68,6 +68,17 @@ vec2 wetRing(vec2 p) {
 }
 #endif
 
+float wetNoise2(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  float a = fract(sin(dot(i, vec2(127.1, 311.7))) * 43758.5453);
+  float b = fract(sin(dot(i + vec2(1.0, 0.0), vec2(127.1, 311.7))) * 43758.5453);
+  float c = fract(sin(dot(i + vec2(0.0, 1.0), vec2(127.1, 311.7))) * 43758.5453);
+  float d = fract(sin(dot(i + vec2(1.0, 1.0), vec2(127.1, 311.7))) * 43758.5453);
+  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
 // An anisotropic microfacet lobe, oriented along the eye ray on the ground.
 // The finite source radius widens its narrow axis in the immediate foreground.
 float wetStreak(vec3 toLight, vec3 V, vec3 N, vec2 along, float rough, float radius) {
@@ -76,7 +87,7 @@ float wetStreak(vec3 toLight, vec3 V, vec3 N, vec2 along, float rough, float rad
   vec3 H = normalize(L + V);
   vec2 error = H.xz / max(.055, H.y) - N.xz / max(.25, N.y);
   vec2 axes = vec2(dot(error, vec2(-along.y, along.x)), dot(error, along));
-  vec2 width = vec2(.014 + .075 * rough, .10 + .48 * rough) + min(.11, radius * inversesqrt(d2));
+  vec2 width = vec2(.018 + .088 * rough, .12 + .52 * rough) + min(.11, radius * inversesqrt(d2));
   vec2 k = axes / width;
   float distribution = exp(-dot(k,k)) / (3.14159 * width.x * width.y);
   float nl = max(0.,dot(N,L)), nv = max(.03,dot(N,V));
@@ -94,12 +105,17 @@ vec3 wetGeometryNormal = inverseTransformDirection(nonPerturbedNormal, viewMatri
 float wetFilm = uReflReady * uWetness * smoothstep(.70,.96,abs(wetGeometryNormal.y));
 if (wetFilm > .001) {
   if (wetNormal.y < 0.) wetNormal = -wetNormal;
-  float rough = clamp(roughnessFactor, .06, 1.);
-  float puddleMask = 1.0 - smoothstep(0.06, 0.48, roughnessFactor);
+  // World-space organic puddle breakup + fine tarmac aggregate micro-grain (eliminates flat mirror-pond look!)
+  float macroPuddle = wetNoise2(wetWorldPos.xz * 0.14) * 0.65 + wetNoise2(wetWorldPos.xz * 0.42 + 17.3) * 0.35;
+  float microGrain = wetNoise2(wetWorldPos.xz * 4.8) * 0.6 + wetNoise2(wetWorldPos.xz * 13.5 + 7.1) * 0.4;
+  float puddleMask = clamp((1.0 - smoothstep(0.08, 0.50, roughnessFactor)) * 0.65 + smoothstep(0.42, 0.78, macroPuddle) * 0.55, 0.0, 1.0);
+  float rough = clamp(mix(max(roughnessFactor, 0.28), 0.09, puddleMask) + (microGrain - 0.5) * 0.12, 0.07, 0.88);
+  // Subtle aggregate normal sparkle outside standing puddles so reflections shimmer like real wet asphalt
+  wetNormal.xz += (vec2(microGrain, wetNoise2(wetWorldPos.xz * 9.7 + 3.1)) - 0.5) * mix(0.065, 0.012, puddleMask);
   #ifdef WET_RIPPLES
     wetNormal.xz += wetRing(wetWorldPos.xz * 3.2) * .018 * uRain * puddleMask;
-    wetNormal = normalize(wetNormal);
   #endif
+  wetNormal = normalize(wetNormal);
   vec4 projected = uReflMatrix * vec4(wetWorldPos, 1.);
   // Project the difference between perturbed and ideal reflection directions.
   // Projecting a direction as well as a point keeps distortion aligned as the camera turns.
@@ -108,7 +124,7 @@ if (wetFilm > .001) {
   vec2 uv = disturbed.xy / max(disturbed.w,.001);
   vec2 edge = min(uv,1. - uv);
   float valid = smoothstep(0.,.018,min(edge.x,edge.y)) * step(.001,disturbed.w);
-  vec2 blur = uReflTexel * (0.45 + smoothstep(.06,.58,rough)) * vec2(2.8,5.8);
+  vec2 blur = uReflTexel * (0.55 + smoothstep(.08,.60,rough) * 1.35) * vec2(2.6, 5.4);
   vec3 mirror = .36 * texture2D(uReflTex,uv).rgb
     + .16 * (texture2D(uReflTex,uv + vec2(blur.x,0.)).rgb + texture2D(uReflTex,uv - vec2(blur.x,0.)).rgb
            + texture2D(uReflTex,uv + vec2(0.,blur.y)).rgb + texture2D(uReflTex,uv - vec2(0.,blur.y)).rgb);
@@ -117,27 +133,29 @@ if (wetFilm > .001) {
     float transmit = exp(-pow(uFogDensity * vFogDepth,2.));
     mirror = max(vec3(0.), (mirror - uFogColor * (1. - transmit)) / max(.025,transmit));
   #endif
-  // Darken broad overcast sky reflection on wet charcoal tarmac so asphalt reads satin-wet, never snowy chrome!
-  mirror = (mirror / (vec3(1.0) + mirror * 0.28)) * 0.66;
-  float fresnel = .03 + .85 * pow(1. - clamp(dot(wetNormal,wetView),0.,1.),4.2);
-  float filmWeight = wetFilm * mix(.44, uPuddleBoost, puddleMask);
-  outgoingLight = mix(outgoingLight, mirror, clamp(fresnel * filmWeight * valid * uReflectionStrength,0.,0.68));
+  // Keep overcast sky reflection rich & charcoal-tarmac grounded (never blown-out white glare in Cockpit!)
+  mirror = (mirror / (vec3(1.0) + mirror * 0.52)) * mix(0.46, 0.64, puddleMask);
+  float fresnel = .025 + .76 * pow(1. - clamp(dot(wetNormal,wetView),0.,1.), 4.5);
+  float filmWeight = wetFilm * mix(.30, uPuddleBoost, puddleMask);
+  outgoingLight = mix(outgoingLight, mirror, clamp(fresnel * filmWeight * valid * uReflectionStrength, 0., 0.58));
 
   vec2 along = wetView.xz / max(.001,length(wetView.xz));
   vec3 glints = vec3(0.);
   for (int i = 0; i < 8; i++) {
     if (i >= uLampCount) break;
-    glints += uLampColors[i] * wetStreak(uLampPositions[i]-wetWorldPos,wetView,wetNormal,along,max(rough,0.18),.18);
+    glints += uLampColors[i] * wetStreak(uLampPositions[i]-wetWorldPos,wetView,wetNormal,along,max(rough,0.20),.20);
   }
-    if (uPlayerTailPower > .001) {
-      vec3 ray = reflect(-wetView,wetNormal);
-      vec3 hit = wetWorldPos + ray * (uPlayerTailPos.y - wetWorldPos.y) / max(ray.y,.035);
-      float onBar = clamp(dot(hit - uPlayerTailPos,uPlayerTailRight), -uTailHalfWidth,uTailHalfWidth);
-      vec3 toBar = uPlayerTailPos + onBar * uPlayerTailRight - wetWorldPos;
-      // Rich wide rough-asphalt amber-orange reflection pool behind the rear LED bar (no blown-out white hotspot!)
-      glints += uPlayerTailColor * (uPlayerTailPower * 4.1) * wetStreak(toBar,wetView,wetNormal,along,max(rough, 0.30),.17);
-    }
-  outgoingLight += glints * mix(0.65, 1.05, puddleMask) * wetFilm;
+  if (uPlayerTailPower > .001) {
+    vec3 ray = reflect(-wetView,wetNormal);
+    vec3 hit = wetWorldPos + ray * (uPlayerTailPos.y - wetWorldPos.y) / max(ray.y,.035);
+    float onBar = clamp(dot(hit - uPlayerTailPos,uPlayerTailRight), -uTailHalfWidth,uTailHalfWidth);
+    vec3 toBar = uPlayerTailPos + onBar * uPlayerTailRight - wetWorldPos;
+    // Textured, shimmering amber-crimson LED reflection broken up by asphalt grain (zero flat neon blob!)
+    float grainBreakup = 0.58 + 0.68 * microGrain;
+    vec3 warmTail = mix(uPlayerTailColor, vec3(1.0, 0.36, 0.14), 0.38);
+    glints += warmTail * (uPlayerTailPower * 1.95 * grainBreakup) * wetStreak(toBar,wetView,wetNormal,along,max(rough, 0.24),.15);
+  }
+  outgoingLight += glints * mix(0.55, 1.02, puddleMask) * wetFilm;
 }
 `;
 

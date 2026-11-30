@@ -48,14 +48,14 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.12, 950);
 
-// Selective HDR bloom tuned high (1.15) so ONLY emissive lamps & LED light bars bloom (zero sun-glare blobs!)
+// Selective HDR bloom tuned high (1.42) so ONLY emissive lamps & LED light bars bloom (zero specular rim/floor blobs!)
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
 const bloomPass = new UnrealBloomPass(
   new THREE.Vector2(window.innerWidth, window.innerHeight),
+  0.20,
   0.24,
-  0.26,
-  1.22,
+  1.42,
 );
 composer.addPass(bloomPass);
 composer.addPass(new OutputPass());
@@ -84,18 +84,18 @@ const filmGradePass = new ShaderPass({
     }
     void main() {
       vec3 col = texture2D(tDiffuse, vUv).rgb;
-      // Subtle desaturated coastal-noir grade preserving warm amber lamps & cool overcast mist
+      // Subtle desaturated coastal-noir grade preserving warm amber lamps & luminous overcast silver mist
       float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
-      col = mix(vec3(lum), col, 0.88);
-      // Gentle S-curve contrast + lifted deep film shadows (never crushed pure black!)
-      col = col * 0.98 + vec3(0.008, 0.010, 0.013) * (1.0 - lum);
-      col = clamp(mix(col, col * col * (3.0 - 2.0 * col), 0.14), 0.0, 1.0);
+      col = mix(vec3(lum), col, 0.91);
+      // Gentle filmic S-curve + lifted deep film shadows (never crushed pure black!)
+      col = col * 0.99 + vec3(0.010, 0.011, 0.014) * (1.0 - lum);
+      col = clamp(mix(col, col * col * (3.0 - 2.0 * col), 0.11), 0.0, 1.0);
       // Subtle optical corner vignette
-      vec2 centered = (vUv - 0.5) * vec2(1.18, 1.0);
-      float vig = 1.0 - dot(centered, centered) * 0.28;
-      col *= clamp(vig, 0.72, 1.0);
+      vec2 centered = (vUv - 0.5) * vec2(1.14, 1.0);
+      float vig = 1.0 - dot(centered, centered) * 0.22;
+      col *= clamp(vig, 0.78, 1.0);
       // Ultra-fine cinematic 35mm grain
-      float grain = (hash12(vUv * 1280.0 + fract(uTime * 13.7) * 57.0) - 0.5) * 0.016;
+      float grain = (hash12(vUv * 1280.0 + fract(uTime * 13.7) * 57.0) - 0.5) * 0.014;
       col = clamp(col + grain, 0.0, 1.0);
       gl_FragColor = vec4(col, 1.0);
     }
@@ -130,10 +130,11 @@ let menuOpen = false;
 let headlightsOn = true;
 let wipersActive = true;
 
-let crewYaw = Math.PI - 0.14;
+let crewYaw = Math.PI - 0.10;
+let crewYawVel = 0;
 let crewAutoRotate = true;
-let garageOrbitAngle = Math.PI - 0.62;
-let garageOrbitPitch = 0.12;
+let garageOrbitAngle = Math.PI - 0.34;
+let garageOrbitPitch = 0.08;
 let driveOrbitAngle = 0.72;
 
 // Courier Dispatch Shift Progression
@@ -278,14 +279,14 @@ function setStage(next: StageMode): void {
   world.setStageMode(next);
 
   if (next === 'crew') {
-    camera.fov = 38;
+    camera.fov = 39;
     camera.updateProjectionMatrix();
     placeVehicleForCurrentStage();
   } else if (next === 'garage') {
-    camera.fov = 40;
+    camera.fov = 38;
     camera.updateProjectionMatrix();
-    garageOrbitAngle = Math.PI - 0.28;
-    garageOrbitPitch = 0.11;
+    garageOrbitAngle = Math.PI - 0.34;
+    garageOrbitPitch = 0.08;
     placeVehicleForCurrentStage();
   } else {
     resetVehicleToRoad(driveState, road, 0.02);
@@ -320,7 +321,7 @@ const hud = createHud(uiRoot, {
   },
   onRotateCrew: (deltaRad) => {
     crewAutoRotate = false;
-    crewYaw += deltaRad;
+    crewYawVel += deltaRad * 3.4;
   },
   onUploadGlb: async (file) => {
     const url = URL.createObjectURL(file);
@@ -491,6 +492,7 @@ window.addEventListener('pointermove', (e) => {
 
   if (stage === 'crew') {
     crewYaw += dx * 0.011;
+    crewYawVel = dx * 0.16;
   } else if (stage === 'garage') {
     garageOrbitAngle -= dx * 0.008;
     garageOrbitPitch = THREE.MathUtils.clamp(garageOrbitPitch + dy * 0.004, 0.03, 0.55);
@@ -512,10 +514,81 @@ window.addEventListener('resize', () => {
   bloomPass.setSize(w, h);
 });
 
+// --- BAKE REAL 3D STUDIO THUMBNAILS FOR ALL 4 MOTOR POOL VEHICLES ---
+function bakeVehicleThumbnails(): void {
+  const tw = 144;
+  const th = 88;
+  const thumbRT = new THREE.WebGLRenderTarget(tw, th, {
+    minFilter: THREE.LinearFilter,
+    magFilter: THREE.LinearFilter,
+  });
+  const thumbScene = new THREE.Scene();
+  thumbScene.background = new THREE.Color(0x4a535c);
+  const key = new THREE.DirectionalLight(0xfff6ea, 2.8);
+  key.position.set(4, 5, 6);
+  const rim = new THREE.DirectionalLight(0xd2e4f0, 1.4);
+  rim.position.set(-5, 3, -4);
+  const fill = new THREE.HemisphereLight(0xdce6ee, 0x384048, 1.75);
+  thumbScene.add(key, rim, fill);
+  if (scene.environment) thumbScene.environment = scene.environment;
+
+  const thumbCam = new THREE.PerspectiveCamera(34, tw / th, 0.2, 40);
+  const pixels = new Uint8Array(tw * th * 4);
+  const cv = document.createElement('canvas');
+  cv.width = tw;
+  cv.height = th;
+  const ctx = cv.getContext('2d')!;
+  const imgData = ctx.createImageData(tw, th);
+
+  const prevTarget = renderer.getRenderTarget();
+
+  // Offscreen WebGLRenderTarget stores linear untonemapped RGBA; apply ACES filmic + sRGB conversion on readback!
+  const linearToSrgbByte = (lin: number): number => {
+    const x = Math.max(0, lin * 1.55);
+    const mapped = (x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14);
+    const clamped = Math.min(1, Math.max(0, mapped));
+    const srgb = clamped <= 0.0031308 ? clamped * 12.92 : 1.055 * Math.pow(clamped, 1 / 2.4) - 0.055;
+    return Math.round(Math.min(255, Math.max(0, srgb * 255)));
+  };
+
+  for (const entry of FLEET_CATALOG) {
+    const v = buildProceduralVehicle(entry, textures, { isTraffic: true, outfitIndex: 0 });
+    thumbScene.add(v.root);
+    const dist = Math.max(4.6, entry.design.length * 1.12);
+    thumbCam.position.set(dist * 0.72, 1.18, dist * 0.78);
+    thumbCam.lookAt(0, 0.56, 0);
+    renderer.setRenderTarget(thumbRT);
+    renderer.render(thumbScene, thumbCam);
+    renderer.readRenderTargetPixels(thumbRT, 0, 0, tw, th, pixels);
+    // Flip Y from WebGL bottom-up into Canvas top-down + convert linear HDR -> ACES sRGB
+    const dst = imgData.data;
+    for (let y = 0; y < th; y++) {
+      const srcRow = (th - 1 - y) * tw * 4;
+      const dstRow = y * tw * 4;
+      for (let x = 0; x < tw; x++) {
+        const si = srcRow + x * 4;
+        const di = dstRow + x * 4;
+        dst[di + 0] = linearToSrgbByte(pixels[si + 0] / 255);
+        dst[di + 1] = linearToSrgbByte(pixels[si + 1] / 255);
+        dst[di + 2] = linearToSrgbByte(pixels[si + 2] / 255);
+        dst[di + 3] = 255;
+      }
+    }
+    ctx.putImageData(imgData, 0, 0);
+    hud.setVehicleThumbnail(entry.id, cv.toDataURL('image/png'));
+    thumbScene.remove(v.root);
+    v.dispose();
+  }
+
+  renderer.setRenderTarget(prevTarget);
+  thumbRT.dispose();
+}
+
 // --- BOOTSTRAP INITIAL SCENE ---
 mountCrewActor('vela');
 mountPlayerVehicle('kite', 0);
 applyWeather('quayside');
+bakeVehicleThumbnails();
 setStage('crew');
 
 // --- CAMERA TRACKING HELPERS (ZERO JITTER: sampled from presented vehicle pose!) ---
@@ -529,26 +602,26 @@ let frameCount = 0;
 function updateCamera(dt: number, time: number): void {
   if (stage === 'crew') {
     const o = world.controlRoom.stageOrigin;
-    // Closer heroic full-body framing matching crew_selector_ref.jpg!
-    camera.position.set(o.x - 0.36, o.y + 1.06, o.z - 3.08);
-    camera.lookAt(o.x - 0.42, o.y + 0.94, o.z + 1.6);
+    // Editorial full-body framing matching MengTo Control Room (circular pad + left desk + right blinds + lighthouse!)
+    camera.position.set(o.x - 0.42, o.y + 1.05, o.z - 3.36);
+    camera.lookAt(o.x - 0.48, o.y + 0.94, o.z + 1.6);
     chaseInitialized = false;
     return;
   }
 
   if (stage === 'garage') {
     const mp = world.motorPoolOrigin;
-    const radius = 6.2;
+    const radius = 6.45;
     const camX = mp.x + Math.sin(garageOrbitAngle) * Math.cos(garageOrbitPitch) * radius;
-    const camY = mp.y + 1.12 + Math.sin(garageOrbitPitch) * radius * 0.78;
+    const camY = mp.y + 0.98 + Math.sin(garageOrbitPitch) * radius * 0.72;
     const camZ = mp.z + Math.cos(garageOrbitAngle) * Math.cos(garageOrbitPitch) * radius;
     camera.position.set(camX, camY, camZ);
-    // Look slightly right of car center so Kite 04 sits heroically left-center beside the Motor Pool glass panel!
+    // Look slightly right of car center so Kite 04 sits wide & sleek left-center beside the Motor Pool glass panel!
     const rightVec = new THREE.Vector3(Math.cos(garageOrbitAngle), 0, -Math.sin(garageOrbitAngle));
     camera.lookAt(
-      mp.x + rightVec.x * 0.92,
-      mp.y + 0.78,
-      mp.z + rightVec.z * 0.92,
+      mp.x + rightVec.x * 0.96,
+      mp.y + 0.72,
+      mp.z + rightVec.z * 0.96,
     );
     chaseInitialized = false;
     return;
@@ -596,20 +669,26 @@ function updateCamera(dt: number, time: number): void {
     return;
   }
 
-  // CHASE CAMERA (Smooth critically-damped follow from exact presented vehicle pose!)
-  const backDist = 6.55 + driveState.nitroActive * 0.75 + Math.min(0.65, driveState.speedKmh / 220);
-  const height = 2.12;
+  // CHASE CAMERA (Lower, tighter, cinematic follow with subtle speed FOV stretch!)
+  const speedNorm = THREE.MathUtils.clamp(driveState.speedKmh / 160, 0, 1);
+  const targetFov = 48 + speedNorm * 6 + driveState.nitroActive * 4;
+  if (Math.abs(camera.fov - targetFov) > 0.05) {
+    camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, 1 - Math.exp(-5 * dt));
+    camera.updateProjectionMatrix();
+  }
+  const backDist = 5.65 + driveState.nitroActive * 0.65 + speedNorm * 0.48;
+  const height = 1.88;
   const sinY = Math.sin(driveState.yaw);
   const cosY = Math.cos(driveState.yaw);
   const desiredPos = tmpWorldPos.set(
-    driveState.position.x - sinY * backDist - cosY * driveState.steerAngle * 0.9,
+    driveState.position.x - sinY * backDist - cosY * driveState.steerAngle * 0.85,
     driveState.position.y + height,
-    driveState.position.z - cosY * backDist + sinY * driveState.steerAngle * 0.9,
+    driveState.position.z - cosY * backDist + sinY * driveState.steerAngle * 0.85,
   );
   const desiredLook = tmpWorldLook.set(
-    driveState.position.x + sinY * 6.5,
-    driveState.position.y + 0.95,
-    driveState.position.z + cosY * 6.5,
+    driveState.position.x + sinY * 7.2,
+    driveState.position.y + 1.0,
+    driveState.position.z + cosY * 7.2,
   );
 
   if (!chaseInitialized) {
@@ -677,6 +756,7 @@ window.__tideworks = {
     driveState.gear = speedKmh > 60 ? '4' : speedKmh > 35 ? '3' : '2';
     driveState.rpmNorm = 0.56;
     chaseInitialized = false;
+    hud.hideRadioTransmission();
   },
   getState: () => ({
     stage,
@@ -723,7 +803,12 @@ function animate(now: number): void {
 
   // 1. Update Stage-Specific Simulation
   if (stage === 'crew') {
-    if (crewAutoRotate) crewYaw += dt * 0.14;
+    if (crewAutoRotate) {
+      crewYaw += dt * 0.14;
+    } else if (!dragging && Math.abs(crewYawVel) > 0.001) {
+      crewYaw += crewYawVel * dt;
+      crewYawVel *= Math.exp(-6.5 * dt);
+    }
     world.controlRoom.turntablePivot.rotation.y = crewYaw;
     crewActor?.updateIdle(simTime, dt);
     customGlbMixer?.update(dt);
