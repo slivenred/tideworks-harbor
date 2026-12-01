@@ -270,11 +270,12 @@ export function createSkySystem(scene: THREE.Scene): SkySystem {
   };
 
   // Preload 2K photographic equirectangular storm panoramas per weather preset
+  const assetBase = import.meta.env.BASE_URL;
   const panoUrls: Record<WeatherId, string> = {
-    quayside: '/assets/textures/sky_overcast.jpg',
-    dusk: '/assets/textures/sky_dusk.jpg',
-    night: '/assets/textures/sky_night.jpg',
-    squall: '/assets/textures/sky_squall.jpg',
+    quayside: `${assetBase}assets/textures/sky_overcast.jpg`,
+    dusk: `${assetBase}assets/textures/sky_dusk.jpg`,
+    night: `${assetBase}assets/textures/sky_night.jpg`,
+    squall: `${assetBase}assets/textures/sky_squall.jpg`,
   };
   const panoTextures = new Map<WeatherId, THREE.Texture>();
   const texLoader = new THREE.TextureLoader();

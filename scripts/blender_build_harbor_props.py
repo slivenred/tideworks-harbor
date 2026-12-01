@@ -232,7 +232,7 @@ def build_breakwater_rock(parent_col, name: str, seed: int):
     mat.use_nodes = True
     nt = mat.node_tree
     bsdf = nt.nodes.get("Principled BSDF")
-    tex_dir = Path("/Users/sliven/Documents/test/tideworks-harbor/public/assets/textures")
+    tex_dir = Path(__file__).resolve().parent.parent / "public" / "assets" / "textures"
     alb_p = tex_dir / "rock_albedo.jpg"
     nrm_p = tex_dir / "concrete_normal.jpg"
     if alb_p.exists():

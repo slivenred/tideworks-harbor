@@ -410,14 +410,15 @@ export function createTextureBank(maxAnisotropy: number): TextureBank {
       },
     );
   }
-  upgradeWithPhoto(asphalt.map, '/assets/textures/asphalt_albedo.jpg', true);
-  upgradeWithPhoto(asphalt.normal, '/assets/textures/asphalt_normal.jpg', false);
-  upgradeWithPhoto(asphalt.roughness, '/assets/textures/asphalt_roughness.jpg', false);
-  upgradeWithPhoto(quay.map, '/assets/textures/concrete_albedo.jpg', true);
-  upgradeWithPhoto(quay.normal, '/assets/textures/concrete_normal.jpg', false);
-  upgradeWithPhoto(quay.roughness, '/assets/textures/concrete_roughness.jpg', false);
-  upgradeWithPhoto(brick.map, '/assets/textures/brick_albedo.jpg', true);
-  upgradeWithPhoto(brick.normal, '/assets/textures/brick_normal.jpg', false);
+  const assetBase = import.meta.env.BASE_URL;
+  upgradeWithPhoto(asphalt.map, `${assetBase}assets/textures/asphalt_albedo.jpg`, true);
+  upgradeWithPhoto(asphalt.normal, `${assetBase}assets/textures/asphalt_normal.jpg`, false);
+  upgradeWithPhoto(asphalt.roughness, `${assetBase}assets/textures/asphalt_roughness.jpg`, false);
+  upgradeWithPhoto(quay.map, `${assetBase}assets/textures/concrete_albedo.jpg`, true);
+  upgradeWithPhoto(quay.normal, `${assetBase}assets/textures/concrete_normal.jpg`, false);
+  upgradeWithPhoto(quay.roughness, `${assetBase}assets/textures/concrete_roughness.jpg`, false);
+  upgradeWithPhoto(brick.map, `${assetBase}assets/textures/brick_albedo.jpg`, true);
+  upgradeWithPhoto(brick.normal, `${assetBase}assets/textures/brick_normal.jpg`, false);
 
   // The current harbor only requests brick. Generate the optional plaster pair on first use.
   let stucco: ReturnType<typeof masonry> | undefined;

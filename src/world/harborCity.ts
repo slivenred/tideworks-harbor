@@ -1452,7 +1452,7 @@ export function createHarborWorld(
 
   // Load Blender 5.3.0 high-poly hero harbor props (LockLantern, CableDrum, Bollards, Fractured Basalt)
   new GLTFLoader().load(
-    '/assets/models/harbor_props.glb',
+    `${import.meta.env.BASE_URL}assets/models/harbor_props.glb`,
     (gltf) => {
       const srcLantern = gltf.scene.getObjectByName('LockLantern');
       const srcDrum = gltf.scene.getObjectByName('CableDrum');

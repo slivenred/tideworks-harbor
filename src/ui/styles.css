@@ -412,6 +412,32 @@ body,
 }
 
 /* Stage 1 Bottom-Left Hero Identity */
+.crew-loading-pill {
+  position: absolute;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(14, 18, 23, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(12px);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: var(--text-main);
+}
+
+.loading-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent-cyan);
+  animation: eqPulse 0.65s ease-in-out infinite alternate;
+}
+
 .crew-hero-tag {
   position: absolute;
   left: 34px;

@@ -179,15 +179,17 @@ function mountCrewActor(crewId: CrewMember['id']): void {
   cockpit.setCrewStyle(crew);
 
   // Auto-upgrade all 5 crew to Blender 5.3.0 photoreal volumetric GLBs once fetched!
+  const assetBase = import.meta.env.BASE_URL;
   const heroGlbMap: Record<CrewMember['id'], string> = {
-    vela: '/assets/models/vela_hero.glb',
-    reed: '/assets/models/reed_hero.glb',
-    mara: '/assets/models/mara_hero.glb',
-    serein: '/assets/models/serein_hero.glb',
-    iven: '/assets/models/iven_hero.glb',
+    vela: `${assetBase}assets/models/vela_hero.glb`,
+    reed: `${assetBase}assets/models/reed_hero.glb`,
+    mara: `${assetBase}assets/models/mara_hero.glb`,
+    serein: `${assetBase}assets/models/serein_hero.glb`,
+    iven: `${assetBase}assets/models/iven_hero.glb`,
   };
   const glbUrl = heroGlbMap[crewId];
   if (glbUrl) {
+    hud.setCrewLoading(true, crew.name);
     void loadCustomGlbActor(glbUrl, crew.height)
       .then((loaded) => {
         if (reqToken !== crewLoadToken) return;
@@ -195,8 +197,10 @@ function mountCrewActor(crewId: CrewMember['id']): void {
         customGlbGroup = loaded.group;
         customGlbMixer = loaded.mixer;
         world.controlRoom.turntablePivot.add(customGlbGroup);
+        hud.setCrewLoading(false);
       })
       .catch(() => {
+        if (reqToken === crewLoadToken) hud.setCrewLoading(false);
         /* Procedural sculpted actor remains visible */
       });
   }

@@ -31,6 +31,7 @@ export interface HudCallbacks {
 export interface HudController {
   setStage: (stage: StageMode) => void;
   syncCrewState: (crewId: CrewMember['id'], vehicleName: string) => void;
+  setCrewLoading: (loading: boolean, crewName?: string) => void;
   syncGarageState: (vehicleId: FleetCatalogEntry['id'], outfitIdx: number, weather: WeatherId) => void;
   setVehicleThumbnail: (vehicleId: FleetCatalogEntry['id'], dataUrl: string) => void;
   syncTopBar: (opts: { audioOn: boolean; stationName: string; cameraMode: CameraMode; weather: WeatherId }) => void;
@@ -78,8 +79,9 @@ const CLEAN_LOGO_HTML = `
 export function createHud(container: HTMLElement, callbacks: HudCallbacks): HudController {
   const portraits = new Map<string, string>();
   const fallbackPortraits = new Map<string, string>();
+  const assetBase = import.meta.env.BASE_URL;
   CREW_ROSTER.forEach((c) => {
-    portraits.set(c.id, `/assets/textures/portrait_${c.id}.jpg`);
+    portraits.set(c.id, `${assetBase}assets/textures/portrait_${c.id}.jpg`);
     fallbackPortraits.set(c.id, makeCrewPortraitDataUrl(c));
   });
 
@@ -101,6 +103,10 @@ export function createHud(container: HTMLElement, callbacks: HudCallbacks): HudC
 
     <!-- STAGE 1: SHIFT REGISTER (CREW SELECTOR) -->
     <div id="stage-crew">
+      <div class="crew-loading-pill hidden" id="crew-loading-pill">
+        <span class="loading-dot"></span>
+        <span id="crew-loading-label">Loading 3D Mesh…</span>
+      </div>
       <div class="crew-hero-tag">
         <div class="crew-hero-role" id="crew-hero-role">NIGHT COURIER</div>
         <div class="crew-hero-name" id="crew-hero-name">V E L A</div>
@@ -277,6 +283,8 @@ export function createHud(container: HTMLElement, callbacks: HudCallbacks): HudC
 
   const crewHeroRole = container.querySelector('#crew-hero-role') as HTMLElement;
   const crewHeroName = container.querySelector('#crew-hero-name') as HTMLElement;
+  const crewLoadingPill = container.querySelector('#crew-loading-pill') as HTMLElement;
+  const crewLoadingLabel = container.querySelector('#crew-loading-label') as HTMLElement;
   const crewCounter = container.querySelector('#crew-counter') as HTMLElement;
   const crewList = container.querySelector('#crew-roster-list') as HTMLElement;
   const crewBio = container.querySelector('#crew-bio') as HTMLElement;
@@ -439,6 +447,11 @@ export function createHud(container: HTMLElement, callbacks: HudCallbacks): HudC
     crewList.querySelectorAll('.roster-item').forEach((el) => {
       el.classList.toggle('selected', (el as HTMLElement).dataset.crewId === crewId);
     });
+  }
+
+  function setCrewLoading(loading: boolean, crewName?: string): void {
+    crewLoadingPill.classList.toggle('hidden', !loading);
+    if (crewName) crewLoadingLabel.textContent = `Streaming ${crewName} 3D PBR…`;
   }
 
   function syncGarageState(vehicleId: FleetCatalogEntry['id'], outfitIdx: number, weather: WeatherId): void {
@@ -725,6 +738,7 @@ export function createHud(container: HTMLElement, callbacks: HudCallbacks): HudC
   return {
     setStage,
     syncCrewState,
+    setCrewLoading,
     syncGarageState,
     setVehicleThumbnail,
     syncTopBar,

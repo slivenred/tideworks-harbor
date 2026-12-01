@@ -16,20 +16,21 @@ from pathlib import Path
 
 os.environ.setdefault("HF_XET_HIGH_PERFORMANCE", "1")
 
-SCRATCH = Path("/Users/sliven/.gemini/antigravity/brain/04bddfd4-b242-450d-a604-14b304bebbd8/scratch")
-ART = SCRATCH.parent
-MLX_REPO = SCRATCH / "Hunyuan3D-2.1-mlx"
-OUT_ROOT = SCRATCH / "mlx_hy3d_out"
+REPO_ROOT = Path(__file__).resolve().parent.parent
+WORK_ROOT = Path(os.environ.get("HY3D_WORK_DIR", str(REPO_ROOT / ".hy3d_work")))
+CONCEPT_DIR = Path(os.environ.get("HY3D_CONCEPT_DIR", str(WORK_ROOT / "concepts")))
+MLX_REPO = Path(os.environ.get("HY3D_MLX_REPO", str(WORK_ROOT / "Hunyuan3D-2.1-mlx")))
+OUT_ROOT = Path(os.environ.get("HY3D_OUT_DIR", str(WORK_ROOT / "out")))
 
 sys.path.insert(0, str(MLX_REPO / "hy3dshape"))
 sys.path.insert(0, str(MLX_REPO / "hy3dpaint"))
 
 CONCEPT_MAP = {
-    "vela": ART / "vela_front_reference_pure_white_1795961242578.jpg",
-    "reed": ART / "reed_front_reference_v3_1795961255833.jpg",
-    "mara": ART / "mara_front_pose_v3_1795961291584.jpg",
-    "serein": ART / "serein_front_reference_purewhite_1795961279894.jpg",
-    "iven": ART / "iven_front_reference_1795961266405.jpg",
+    "vela": CONCEPT_DIR / "vela_front.jpg",
+    "reed": CONCEPT_DIR / "reed_front.jpg",
+    "mara": CONCEPT_DIR / "mara_front.jpg",
+    "serein": CONCEPT_DIR / "serein_front.jpg",
+    "iven": CONCEPT_DIR / "iven_front.jpg",
 }
 
 

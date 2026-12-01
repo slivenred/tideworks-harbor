@@ -2,10 +2,11 @@
 set -euo pipefail
 # Captures a 4-angle (Front, 3/4, Side, Back) turnaround sheet of a crew character inside the real Three.js Control Room!
 CREW_ID="${1:-vela}"
-OUT_SHEET="${2:-/Users/sliven/.gemini/antigravity/brain/04bddfd4-b242-450d-a604-14b304bebbd8/scratch/qa/turnaround_${CREW_ID}.jpg}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+OUT_SHEET="${2:-${SCRIPT_DIR}/../qa_out/turnaround_${CREW_ID}.jpg}"
 GLB_OVERRIDE="${3:-}"
-TMP_DIR="/Users/sliven/.gemini/antigravity/brain/04bddfd4-b242-450d-a604-14b304bebbd8/scratch/qa/tmp_360_${CREW_ID}"
-mkdir -p "$TMP_DIR"
+TMP_DIR="${TMPDIR:-/tmp}/tideworks_qa_360_${CREW_ID}"
+mkdir -p "$(dirname "$OUT_SHEET")" "$TMP_DIR"
 
 agent-browser set viewport 1280 720 >/dev/null
 agent-browser open "http://127.0.0.1:5178/" >/dev/null
