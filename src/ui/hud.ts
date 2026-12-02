@@ -136,6 +136,13 @@ export function createHud(container: HTMLElement, callbacks: HudCallbacks): HudC
           <span>Rotate</span>
           <button class="rotate-btn" id="btn-rot-right">→</button>
         </div>
+        <div class="ext-links-row">
+          <a href="https://github.com/slivenred/tideworks-harbor" target="_blank" rel="noopener noreferrer">GitHub MIT ↗</a>
+          <span>·</span>
+          <a href="https://slivenchu.com/articles/tideworks-3d-harbor-mlx-devlog/" target="_blank" rel="noopener noreferrer">Devlog 實錄 ↗</a>
+          <span>·</span>
+          <a href="https://slivenchu.com/" target="_blank" rel="noopener noreferrer">褚門 ↗</a>
+        </div>
       </aside>
     </div>
 
@@ -262,6 +269,13 @@ export function createHud(container: HTMLElement, callbacks: HudCallbacks): HudC
           <div><b>N</b> Switch PORT FM</div>
           <div><b>L / R</b> Headlights / Wipers</div>
           <div><b>H</b> Harbor Horn</div>
+        </div>
+        <div class="ext-links-row ext-links-row--menu">
+          <a href="https://github.com/slivenred/tideworks-harbor" target="_blank" rel="noopener noreferrer">GitHub Open Source ↗</a>
+          <span>·</span>
+          <a href="https://slivenchu.com/articles/tideworks-3d-harbor-mlx-devlog/" target="_blank" rel="noopener noreferrer">完整實戰長文 ↗</a>
+          <span>·</span>
+          <a href="https://www.youtube.com/@slivenchu" target="_blank" rel="noopener noreferrer">YouTube ↗</a>
         </div>
       </div>
     </div>

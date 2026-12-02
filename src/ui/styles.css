@@ -411,6 +411,36 @@ body,
   background: rgba(255, 255, 255, 0.18);
 }
 
+.ext-links-row {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  color: rgba(206, 222, 232, 0.55);
+}
+
+.ext-links-row a {
+  color: #9ddce8;
+  text-decoration: none;
+  transition: color 0.14s;
+}
+
+.ext-links-row a:hover {
+  color: #ffffff;
+  text-decoration: underline;
+}
+
+.ext-links-row--menu {
+  margin-top: 10px;
+  padding-top: 10px;
+}
+
 /* Stage 1 Bottom-Left Hero Identity */
 .crew-loading-pill {
   position: absolute;

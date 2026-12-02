@@ -1,9 +1,11 @@
 # TIDEWORKS — Cyberpunk Harbor Driving (Three.js + WebGL)
 
-An open-source, browser-playable 3D cyberpunk harbor driving experience inspired by [MengTo/Skills](https://github.com/MengTo/Skills) and built end-to-end through a multi-model AI + local Apple Silicon 3D asset workflow.
+An open-source, browser-playable 3D cyberpunk harbor driving experience inspired by [MengTo/Skills](https://github.com/MengTo/Skills) and built end-to-end through a multi-model AI + local Apple Silicon 3D asset workflow by [Sliven Chu｜褚門](https://slivenchu.com/).
 
-> **Playable Demo**: `<!-- Add your chosen live URL here once deployed -->`
-> **Stack**: TypeScript · Vite · Three.js (r174) · Custom GLSL Wet Planar Reflections & Rain-Wiper Cockpit · Local Apple Silicon MLX `Hunyuan3D-2.1` · Blender 5.3.0
+- **Live Playable Demo (Browser WebGL2)**: [https://tideworks.slivenchu.com/](https://tideworks.slivenchu.com/)
+- **Full Engineering Devlog (繁體中文深度拆解)**: [https://slivenchu.com/articles/tideworks-3d-harbor-mlx-devlog/](https://slivenchu.com/articles/tideworks-3d-harbor-mlx-devlog/)
+- **Author & Channels**: [Website](https://slivenchu.com/) · [YouTube @slivenchu](https://www.youtube.com/@slivenchu) · [Threads @slivenchu](https://www.threads.com/@slivenchu) · [X @slivenchuman](https://x.com/slivenchuman)
+- **Stack**: TypeScript · Vite · Three.js (r174) · Custom GLSL Wet Planar Reflections & Rain-Wiper Cockpit · Local Apple Silicon MLX `Hunyuan3D-2.1` · Blender 5.3.0
 
 ---
 
