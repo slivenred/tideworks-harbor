@@ -721,12 +721,46 @@ declare global {
       loadCrewGlbUrl: (url: string) => Promise<void>;
       setVehicle: (id: FleetCatalogEntry['id'], outfitIdx?: number) => void;
       setCruiseDemo: (speedKmh: number, braking?: boolean, roadT?: number) => void;
+      setAutopilot: (enabled: boolean, targetKmh?: number, nitro?: boolean, laneOffset?: number) => void;
+      resetTelemetry: () => void;
       getState: () => Record<string, unknown>;
     };
   }
 }
 
 let forcedDemoBrake = false;
+let autopilotEnabled = false;
+let autopilotTargetKmh = 64;
+let autopilotNitro = false;
+let autopilotLaneOffset = 2.4;
+let telemetryMaxImpact = 0;
+let telemetryMaxAbsLat = 0;
+
+function computeAutopilotControls(): DriveControls {
+  const proj = road.projectPoint(driveState.position);
+  // Look ahead 18-24m along road loop so vehicle glides smoothly through bends
+  const lookAheadDt = THREE.MathUtils.clamp((16 + driveState.speedMs * 0.55) / road.totalLength, 0.016, 0.036);
+  const targetSample = road.sampleAtT(proj.nearest.t + lookAheadDt);
+  // Hold clean right driving lane (+3.0m: 2.1m clear of oncoming -3.2m lane AND 4.0m clear of +7.0m curb!)
+  const desiredLane = autopilotLaneOffset;
+  const aimPoint = targetSample.point.clone().addScaledVector(targetSample.right, desiredLane);
+  const desiredYaw = Math.atan2(aimPoint.x - driveState.position.x, aimPoint.z - driveState.position.z);
+  let yawErr = desiredYaw - driveState.yaw;
+  while (yawErr > Math.PI) yawErr -= Math.PI * 2;
+  while (yawErr < -Math.PI) yawErr += Math.PI * 2;
+
+  const steerInput = THREE.MathUtils.clamp(yawErr * 2.15, -0.78, 0.78);
+  const speedDiff = autopilotTargetKmh - driveState.speedKmh;
+  const throttle = speedDiff > -3 ? THREE.MathUtils.clamp(0.45 + speedDiff * 0.04, 0.2, 1) : 0;
+  const brake = speedDiff < -12 ? THREE.MathUtils.clamp((-speedDiff - 12) * 0.04, 0, 0.5) : 0;
+  return {
+    throttle,
+    brake,
+    steerInput,
+    handbrake: false,
+    nitro: autopilotNitro && Math.abs(yawErr) < 0.16,
+  };
+}
 
 window.__tideworks = {
   setStage,
@@ -752,6 +786,16 @@ window.__tideworks = {
   setCruiseDemo: (speedKmh, braking = false, roadT) => {
     if (typeof roadT === 'number') {
       resetVehicleToRoad(driveState, road, roadT);
+      // Ensure demo spawns have a clean 450m same-lane stretch while keeping oncoming traffic alive
+      for (const tc of traffic.cars) {
+        const forwardDelta = (tc.t - roadT + 1) % 1;
+        if (tc.direction === 1 && (forwardDelta < 0.48 || forwardDelta > 0.94)) {
+          tc.t = (roadT - 0.16 + 1) % 1;
+          const s = road.sampleAtT(tc.t);
+          tc.position.copy(s.point).addScaledVector(s.right, tc.laneOffset);
+          tc.vehicle.root.position.copy(tc.position);
+        }
+      }
     }
     driveState.speedMs = speedKmh / 3.6;
     driveState.speedKmh = speedKmh;
@@ -762,6 +806,17 @@ window.__tideworks = {
     chaseInitialized = false;
     hud.hideRadioTransmission();
   },
+  setAutopilot: (enabled, targetKmh = 64, nitro = false, laneOffset = 2.4) => {
+    autopilotEnabled = enabled;
+    autopilotTargetKmh = targetKmh;
+    autopilotNitro = nitro;
+    autopilotLaneOffset = laneOffset;
+    forcedDemoBrake = false;
+  },
+  resetTelemetry: () => {
+    telemetryMaxImpact = 0;
+    telemetryMaxAbsLat = 0;
+  },
   getState: () => ({
     stage,
     cameraMode,
@@ -770,6 +825,10 @@ window.__tideworks = {
     vehicle: selectedVehicleId,
     speedKmh: Math.round(driveState.speedKmh),
     district: driveState.district,
+    roadT: Number(driveState.roadT.toFixed(4)),
+    lateralOffset: Number(road.projectPoint(driveState.position).lateralOffset.toFixed(2)),
+    maxImpactImpulse: Number(telemetryMaxImpact.toFixed(3)),
+    maxAbsLateralOffset: Number(telemetryMaxAbsLat.toFixed(2)),
     deliveriesDone,
     drawCalls: renderer.info.render.calls,
     triangles: renderer.info.render.triangles,
@@ -834,13 +893,21 @@ function animate(now: number): void {
   } else if (stage === 'drive' && playerVehicle) {
     const controls = menuOpen
       ? { throttle: 0, brake: 0, steerInput: 0, handbrake: true, nitro: false }
-      : readDriveControls();
+      : autopilotEnabled
+        ? computeAutopilotControls()
+        : readDriveControls();
 
     if (controls.throttle > 0 || controls.brake > 0) forcedDemoBrake = false;
 
     const entry = getSelectedVehicleEntry();
     stepDrivingPhysics(driveState, controls, entry, road, traffic.cars, dt);
     if (forcedDemoBrake) driveState.brakingVisual = true;
+
+    const projCheck = road.projectPoint(driveState.position);
+    if (driveState.impactImpulse > telemetryMaxImpact) telemetryMaxImpact = driveState.impactImpulse;
+    if (Math.abs(projCheck.lateralOffset) > telemetryMaxAbsLat) {
+      telemetryMaxAbsLat = Math.abs(projCheck.lateralOffset);
+    }
 
     if (driveState.impactImpulse > 0.12) {
       sound.playImpact(driveState.impactImpulse);
